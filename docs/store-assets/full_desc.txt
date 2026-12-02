@@ -16,4 +16,6 @@ CLASSIC RULES + LIGHT ARCADE EXTRAS
 BUILT FOR MOBILE
 - Dual Controls: Swipe anywhere on screen or switch to the bottom touch D-pad in Settings.
 - Audio & Haptics: Crisp retro sound effects, a looping synthwave soundtrack (with separate Sound & Music toggles), and optional tactile haptics.
-- 100% Offline & Private: No accounts, no ads, no analytics, and no internet permission required.
+
+100% OFFLINE & AD-FREE
+Simple Snake works 100% offline with zero ads, zero tracking, zero accounts, and zero internet permission required. Your high scores stay strictly on your device.
