@@ -95,6 +95,33 @@ enum class ControlMode(val id: Int, val displayName: String) {
     }
 }
 
+enum class SnakeStyle(val id: Int, val displayName: String, val subtitle: String) {
+    CLASSIC(0, "Classic", "Clean emerald snake"),
+    PIXEL(1, "Pixel", "Retro 8-bit square blocks"),
+    NEON(2, "Neon", "Glowing cyan ribbon"),
+    CYBER(3, "Cyber", "16-bit armored serpent");
+
+    fun next(): SnakeStyle = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun fromId(id: Int): SnakeStyle = entries.firstOrNull { it.id == id } ?: CLASSIC
+    }
+}
+
+enum class FoodStyle(val id: Int, val displayName: String, val subtitle: String) {
+    APPLE(0, "Apple", "Classic red apple"),
+    CHERRY(1, "Cherry", "Retro twin cherries"),
+    GEM(2, "Gem", "Faceted arcade crystal"),
+    ORB(3, "Orb", "Glowing coral energy orb"),
+    PLASMA(4, "Plasma", "16-bit plasma apple");
+
+    fun next(): FoodStyle = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun fromId(id: Int): FoodStyle = entries.firstOrNull { it.id == id } ?: APPLE
+    }
+}
+
 enum class GamePhase {
     READY,
     PLAYING,

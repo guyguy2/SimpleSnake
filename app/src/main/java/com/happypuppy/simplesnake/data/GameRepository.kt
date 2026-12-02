@@ -2,7 +2,9 @@ package com.happypuppy.simplesnake.data
 
 import com.happypuppy.simplesnake.core.ControlMode
 import com.happypuppy.simplesnake.core.Difficulty
+import com.happypuppy.simplesnake.core.FoodStyle
 import com.happypuppy.simplesnake.core.SnakeEngine
+import com.happypuppy.simplesnake.core.SnakeStyle
 import com.happypuppy.simplesnake.core.WallMode
 
 /**
@@ -23,7 +25,9 @@ class GameRepository(
             soundEnabled = safeGetBoolean(KEY_SOUND_ENABLED, true),
             musicEnabled = safeGetBoolean(KEY_MUSIC_ENABLED, true),
             hapticsEnabled = safeGetBoolean(KEY_HAPTICS_ENABLED, true),
-            reducedMotion = safeGetBoolean(KEY_REDUCED_MOTION, false),
+            animationsEnabled = safeGetBoolean(KEY_ANIMATIONS_ENABLED, false),
+            snakeStyle = SnakeStyle.fromId(safeGetInt(KEY_SNAKE_STYLE, SnakeStyle.CLASSIC.id)),
+            foodStyle = FoodStyle.fromId(safeGetInt(KEY_FOOD_STYLE, FoodStyle.APPLE.id)),
             difficulty = Difficulty.fromId(safeGetInt(KEY_DIFFICULTY, Difficulty.NORMAL.id)),
             wallMode = WallMode.fromId(safeGetInt(KEY_WALL_MODE, WallMode.SOLID.id)),
             controlMode = ControlMode.fromId(safeGetInt(KEY_CONTROL_MODE, ControlMode.SWIPE.id)),
@@ -83,7 +87,9 @@ class GameRepository(
             store.putBoolean(KEY_SOUND_ENABLED, settings.soundEnabled)
             store.putBoolean(KEY_MUSIC_ENABLED, settings.musicEnabled)
             store.putBoolean(KEY_HAPTICS_ENABLED, settings.hapticsEnabled)
-            store.putBoolean(KEY_REDUCED_MOTION, settings.reducedMotion)
+            store.putBoolean(KEY_ANIMATIONS_ENABLED, settings.animationsEnabled)
+            store.putInt(KEY_SNAKE_STYLE, settings.snakeStyle.id)
+            store.putInt(KEY_FOOD_STYLE, settings.foodStyle.id)
             store.putInt(KEY_DIFFICULTY, settings.difficulty.id)
             store.putInt(KEY_WALL_MODE, settings.wallMode.id)
             store.putInt(KEY_CONTROL_MODE, settings.controlMode.id)
@@ -99,7 +105,9 @@ class GameRepository(
         const val KEY_SOUND_ENABLED = "sound_enabled"
         const val KEY_MUSIC_ENABLED = "music_enabled"
         const val KEY_HAPTICS_ENABLED = "haptics_enabled"
-        const val KEY_REDUCED_MOTION = "reduced_motion"
+        const val KEY_ANIMATIONS_ENABLED = "animations_enabled"
+        const val KEY_SNAKE_STYLE = "snake_style"
+        const val KEY_FOOD_STYLE = "food_style"
         const val KEY_DIFFICULTY = "difficulty"
         const val KEY_WALL_MODE = "wall_mode"
         const val KEY_CONTROL_MODE = "control_mode"

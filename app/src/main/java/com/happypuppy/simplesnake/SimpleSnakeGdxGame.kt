@@ -229,7 +229,7 @@ class SimpleSnakeGdxGame(
         shapes.projectionMatrix = camera.combined
         batch.projectionMatrix = camera.combined
 
-        val effectiveReducedMotion = settings.reducedMotion || systemReducedMotionProvider()
+        val effectiveReducedMotion = !settings.animationsEnabled || systemReducedMotionProvider()
         audio.syncMusic(route == ScreenRoute.PLAYING && sim.phase == GamePhase.PLAYING)
 
         if (route == ScreenRoute.PLAYING) {
@@ -244,6 +244,8 @@ class SimpleSnakeGdxGame(
                 reducedMotion = effectiveReducedMotion,
                 worldW = worldW,
                 worldH = worldH,
+                snakeStyle = settings.snakeStyle,
+                foodStyle = settings.foodStyle,
             )
 
             if (sim.phase == GamePhase.PLAYING) {
@@ -374,8 +376,14 @@ class SimpleSnakeGdxGame(
                 settings = repo.updateSettings { it.copy(hapticsEnabled = !it.hapticsEnabled) }
                 audio.applySettings(settings)
             }
-            UiAction.ToggleReducedMotion -> {
-                settings = repo.updateSettings { it.copy(reducedMotion = !it.reducedMotion) }
+            UiAction.ToggleAnimations -> {
+                settings = repo.updateSettings { it.copy(animationsEnabled = !it.animationsEnabled) }
+            }
+            UiAction.CycleSnakeStyle -> {
+                settings = repo.updateSettings { it.copy(snakeStyle = it.snakeStyle.next()) }
+            }
+            UiAction.CycleFoodStyle -> {
+                settings = repo.updateSettings { it.copy(foodStyle = it.foodStyle.next()) }
             }
             UiAction.CycleDifficulty -> {
                 settings = repo.updateSettings { it.copy(difficulty = it.difficulty.next()) }

@@ -2,7 +2,9 @@ package com.happypuppy.simplesnake.data
 
 import com.happypuppy.simplesnake.core.ControlMode
 import com.happypuppy.simplesnake.core.Difficulty
+import com.happypuppy.simplesnake.core.FoodStyle
 import com.happypuppy.simplesnake.core.SnakeEngine
+import com.happypuppy.simplesnake.core.SnakeStyle
 import com.happypuppy.simplesnake.core.WallMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,7 +54,10 @@ class GameRepositoryTest {
         assertTrue(initial.soundEnabled)
         assertTrue(initial.musicEnabled)
         assertTrue(initial.hapticsEnabled)
-        assertFalse(initial.reducedMotion)
+        assertFalse(initial.animationsEnabled)
+        assertTrue(initial.reducedMotion)
+        assertEquals(SnakeStyle.CLASSIC, initial.snakeStyle)
+        assertEquals(FoodStyle.APPLE, initial.foodStyle)
         assertEquals(Difficulty.NORMAL, initial.difficulty)
         assertEquals(WallMode.SOLID, initial.wallMode)
         assertEquals(ControlMode.SWIPE, initial.controlMode)
@@ -61,7 +66,9 @@ class GameRepositoryTest {
             it.copy(
                 soundEnabled = false,
                 musicEnabled = false,
-                reducedMotion = true,
+                animationsEnabled = true,
+                snakeStyle = SnakeStyle.PIXEL,
+                foodStyle = FoodStyle.CHERRY,
                 difficulty = Difficulty.HARD,
                 wallMode = WallMode.WRAP,
                 controlMode = ControlMode.DPAD,
@@ -71,7 +78,10 @@ class GameRepositoryTest {
         val reloaded = repo.load()
         assertFalse(reloaded.soundEnabled)
         assertFalse(reloaded.musicEnabled)
-        assertTrue(reloaded.reducedMotion)
+        assertTrue(reloaded.animationsEnabled)
+        assertFalse(reloaded.reducedMotion)
+        assertEquals(SnakeStyle.PIXEL, reloaded.snakeStyle)
+        assertEquals(FoodStyle.CHERRY, reloaded.foodStyle)
         assertEquals(Difficulty.HARD, reloaded.difficulty)
         assertEquals(WallMode.WRAP, reloaded.wallMode)
         assertEquals(ControlMode.DPAD, reloaded.controlMode)
@@ -121,5 +131,27 @@ class GameRepositoryTest {
         assertEquals(320, loaded.highScore)
         assertFalse(loaded.soundEnabled)
         assertTrue(loaded.musicEnabled)
+    }
+
+    @Test
+    fun corruptedAppearanceKeysFallBackToSimpleDefaults() {
+        val storeSnake = FakePreferencesStore(failReadKey = GameRepository.KEY_SNAKE_STYLE)
+        storeSnake.putInt(GameRepository.KEY_FOOD_STYLE, FoodStyle.GEM.id)
+        val loadedSnake = GameRepository(storeSnake).load()
+        assertEquals(SnakeStyle.CLASSIC, loadedSnake.snakeStyle)
+        assertEquals(FoodStyle.GEM, loadedSnake.foodStyle)
+
+        val storeFood = FakePreferencesStore(failReadKey = GameRepository.KEY_FOOD_STYLE)
+        storeFood.putInt(GameRepository.KEY_SNAKE_STYLE, SnakeStyle.NEON.id)
+        val loadedFood = GameRepository(storeFood).load()
+        assertEquals(SnakeStyle.NEON, loadedFood.snakeStyle)
+        assertEquals(FoodStyle.APPLE, loadedFood.foodStyle)
+
+        val storeAnim = FakePreferencesStore(failReadKey = GameRepository.KEY_ANIMATIONS_ENABLED)
+        storeAnim.putInt(GameRepository.KEY_SNAKE_STYLE, SnakeStyle.CYBER.id)
+        val loadedAnim = GameRepository(storeAnim).load()
+        assertEquals(SnakeStyle.CYBER, loadedAnim.snakeStyle)
+        assertFalse(loadedAnim.animationsEnabled)
+        assertTrue(loadedAnim.reducedMotion)
     }
 }

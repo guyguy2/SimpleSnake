@@ -10,12 +10,14 @@ A dark-neon arcade Snake game for Android built with **libGDX 1.14.2** and **Kot
 
 ## Features
 
-- **16-bit cyber-neon arcade visuals:** Cohesive custom pixel-art cyber-arcade arena backdrop (`bg_arena.png`), armored serpent head/body/tail sprites (`snake_head.png`, `snake_body.png`, `snake_tail.png`), glowing plasma food orb (`food_orb.png`), and rotating golden bonus star (`bonus_star.png`), layered over a deep navy `#0B1020` grid arena with neon glow halos, shockwaves, burst particles, and floating score popups.
+- **Selectable Snake & Apple looks (with a clean, simple default):** Choose between **Classic** (default clean emerald snake), **Pixel** (8-bit square blocks), **Neon** (glowing cyan ribbon), and **Cyber** (16-bit armored serpent sprites) for the snake, and **Apple** (default classic red apple), **Cherry**, **Gem**, **Orb**, or **Plasma** for the collectible food, right on the Title screen or in Settings.
+- **Calm minimal-animation default:** Animations default to **OFF** (steady grid steps, zero screen shake, flashes, shockwaves, or particle bursts) and can be enabled anytime via the **Animations** toggle in Settings (while still respecting system `ANIMATOR_DURATION_SCALE == 0`).
+- **16-bit cyber-neon arcade assets (optional theme):** Includes custom pixel-art cyber-arcade arena backdrop (`bg_arena.png`), armored serpent head/body/tail sprites (`snake_head.png`, `snake_body.png`, `snake_tail.png`), plasma food orb (`food_orb.png`), and golden bonus star (`bonus_star.png`), automatically activated when using **Cyber** snake or **Plasma** apple styles.
 - **Crisp 36px BMFont typography & Happy Puppy branding:** Anti-aliased 36px bitmap font (`arcade_ui.fnt`) with fixed-width tabular digits (`0`-`9`) across all HUD counters and Option A dark-neon screens, plus the Happy Puppy Apps brand badge (`happy_puppy_logo.png`) on the About screen.
 - **Classic rules + optional wrap-around walls:** Solid glowing cyan arena walls by default, with a **Solid / Wrap** toggle in Settings (visually indicated by a dashed emerald portal frame and HUD badge).
 - **Light arcade polish:** Easy, Normal, and Hard speed presets, gentle progressive speed ramp every 5 foods eaten, timed golden bonus orbs for high risk/reward points, and a 2-step turn input queue so rapid U-turns register cleanly without accidental reversal.
 - **Dual mobile-first controls:** Switch between **Swipe anywhere** (density-scaled continuous drags) and the **Bottom touch pad / D-pad** in Settings.
-- **Audio, music, haptics & accessibility:** 7 peak-normalized retro-neon `.wav` sound effects (`-1.0 dB`), a seamless looping 128 BPM synthwave arcade music track (`neon_snake_theme.wav`, `-6.0 dB` peak) with an **Arcade Music** toggle in Settings, cooldown-throttled Android haptics, and **Reduced Motion** support (honoring both the in-game toggle and system `ANIMATOR_DURATION_SCALE == 0`).
+- **Audio, music & haptics:** 7 peak-normalized retro-neon `.wav` sound effects (`-1.0 dB`), a seamless looping 128 BPM synthwave arcade music track (`neon_snake_theme.wav`, `-6.0 dB` peak) with an **Arcade Music** toggle in Settings, and cooldown-throttled Android haptics.
 - **Compact Play-ready footprint:** ~3.3 MiB R8-minified release APK targeting `targetSdk = 36` with 16 KB ELF-aligned `arm64-v8a` and `x86_64` native libraries.
 
 ## Architecture
@@ -45,7 +47,7 @@ app/src/main/
 Requires JDK 17+ (e.g., Android Studio's bundled JBR) and Android SDK 36.
 
 ```bash
-# Run all 23 pure-JVM unit tests
+# Run all 24 pure-JVM unit tests
 ./gradlew :app:testDebugUnitTest
 
 # Run Android lint checks
@@ -66,7 +68,7 @@ Requires JDK 17+ (e.g., Android Studio's bundled JBR) and Android SDK 36.
 - **Language:** Kotlin (JVM 17 target)
 - **Android SDK:** `minSdk = 31`, `compileSdk = 36`, `targetSdk = 36`
 - **Build:** Android Gradle Plugin `9.5.2`, Gradle `9.9.2`, R8 minification + resource shrinking
-- **Testing:** JUnit `4.13.2` (23 JVM unit tests)
+- **Testing:** JUnit `4.13.2` (24 JVM unit tests)
 
 ## License
 

@@ -22,6 +22,8 @@ class UiLayoutGeometryTest {
             val rects = listOf(
                 layout.titlePlayRect,
                 layout.titleDifficultyRect,
+                layout.titleSnakeStyleRect,
+                layout.titleFoodStyleRect,
                 layout.titleSettingsRect,
                 layout.titleAboutRect,
                 layout.hudPauseRect,
@@ -35,10 +37,12 @@ class UiLayoutGeometryTest {
                 layout.settingsSoundRow,
                 layout.settingsMusicRow,
                 layout.settingsHapticsRow,
+                layout.settingsSnakeStyleRow,
+                layout.settingsFoodStyleRow,
+                layout.settingsAnimationsRow,
                 layout.settingsDifficultyRow,
                 layout.settingsWallModeRow,
                 layout.settingsControlModeRow,
-                layout.settingsReducedMotionRow,
                 layout.settingsRateRow,
                 layout.settingsAboutRow,
                 layout.settingsBottomBackRect,
@@ -74,6 +78,26 @@ class UiLayoutGeometryTest {
             UiAction.SelectDifficulty(Difficulty.HARD),
             routeTouchDown(layout, r.x + r.w * 0.84f, cy, ScreenRoute.TITLE, GamePhase.READY),
         )
+        assertEquals(
+            UiAction.CycleSnakeStyle,
+            routeTouchDown(
+                layout,
+                layout.titleSnakeStyleRect.x + layout.titleSnakeStyleRect.w * 0.5f,
+                layout.titleSnakeStyleRect.y + layout.titleSnakeStyleRect.h * 0.5f,
+                ScreenRoute.TITLE,
+                GamePhase.READY,
+            ),
+        )
+        assertEquals(
+            UiAction.CycleFoodStyle,
+            routeTouchDown(
+                layout,
+                layout.titleFoodStyleRect.x + layout.titleFoodStyleRect.w * 0.5f,
+                layout.titleFoodStyleRect.y + layout.titleFoodStyleRect.h * 0.5f,
+                ScreenRoute.TITLE,
+                GamePhase.READY,
+            ),
+        )
     }
 
     @Test
@@ -87,10 +111,12 @@ class UiLayoutGeometryTest {
         assertEquals(UiAction.ToggleSound, tapCenter(layout.settingsSoundRow))
         assertEquals(UiAction.ToggleMusic, tapCenter(layout.settingsMusicRow))
         assertEquals(UiAction.ToggleHaptics, tapCenter(layout.settingsHapticsRow))
+        assertEquals(UiAction.CycleSnakeStyle, tapCenter(layout.settingsSnakeStyleRow))
+        assertEquals(UiAction.CycleFoodStyle, tapCenter(layout.settingsFoodStyleRow))
+        assertEquals(UiAction.ToggleAnimations, tapCenter(layout.settingsAnimationsRow))
         assertEquals(UiAction.CycleDifficulty, tapCenter(layout.settingsDifficultyRow))
         assertEquals(UiAction.ToggleWallMode, tapCenter(layout.settingsWallModeRow))
         assertEquals(UiAction.ToggleControlMode, tapCenter(layout.settingsControlModeRow))
-        assertEquals(UiAction.ToggleReducedMotion, tapCenter(layout.settingsReducedMotionRow))
         assertEquals(UiAction.RateApp, tapCenter(layout.settingsRateRow))
         assertEquals(UiAction.OpenAbout, tapCenter(layout.settingsAboutRow))
         assertEquals(UiAction.CloseSettings, tapCenter(layout.settingsBottomBackRect))

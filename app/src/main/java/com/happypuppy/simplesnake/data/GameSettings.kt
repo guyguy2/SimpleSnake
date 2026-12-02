@@ -2,7 +2,9 @@ package com.happypuppy.simplesnake.data
 
 import com.happypuppy.simplesnake.core.ControlMode
 import com.happypuppy.simplesnake.core.Difficulty
+import com.happypuppy.simplesnake.core.FoodStyle
 import com.happypuppy.simplesnake.core.SnakeEngine
+import com.happypuppy.simplesnake.core.SnakeStyle
 import com.happypuppy.simplesnake.core.WallMode
 
 interface PreferencesStore {
@@ -19,8 +21,13 @@ data class GameSettings(
     val soundEnabled: Boolean = true,
     val musicEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
-    val reducedMotion: Boolean = false,
+    val animationsEnabled: Boolean = false,
+    val snakeStyle: SnakeStyle = SnakeStyle.CLASSIC,
+    val foodStyle: FoodStyle = FoodStyle.APPLE,
     val difficulty: Difficulty = Difficulty.NORMAL,
     val wallMode: WallMode = WallMode.SOLID,
     val controlMode: ControlMode = ControlMode.SWIPE,
-)
+) {
+    val reducedMotion: Boolean
+        get() = !animationsEnabled
+}

@@ -20,6 +20,8 @@ internal class UiLayoutState {
     var titleCenterY: Float = 480f
     var titleSummaryCard = HitRect(0f, 0f, 0f, 0f)
     var titleDifficultyRect = HitRect(0f, 0f, 0f, 0f)
+    var titleSnakeStyleRect = HitRect(0f, 0f, 0f, 0f)
+    var titleFoodStyleRect = HitRect(0f, 0f, 0f, 0f)
     var titlePlayRect = HitRect(0f, 0f, 0f, 0f)
     var titleSettingsRect = HitRect(0f, 0f, 0f, 0f)
     var titleAboutRect = HitRect(0f, 0f, 0f, 0f)
@@ -46,22 +48,24 @@ internal class UiLayoutState {
     var topBarRect = HitRect(0f, 0f, 0f, 0f)
     var subscreenBackRect = HitRect(0f, 0f, 0f, 0f)
 
-    // Settings Option A Grouped Cards (9 total rows across 4 sections)
+    // Settings Option A Grouped Cards (11 total rows across 4 sections)
     var settingsAudioHeaderY: Float = 0f
     var settingsAudioCard = HitRect(0f, 0f, 0f, 0f)
     var settingsSoundRow = HitRect(0f, 0f, 0f, 0f)
     var settingsMusicRow = HitRect(0f, 0f, 0f, 0f)
     var settingsHapticsRow = HitRect(0f, 0f, 0f, 0f)
 
+    var settingsAppearanceHeaderY: Float = 0f
+    var settingsAppearanceCard = HitRect(0f, 0f, 0f, 0f)
+    var settingsSnakeStyleRow = HitRect(0f, 0f, 0f, 0f)
+    var settingsFoodStyleRow = HitRect(0f, 0f, 0f, 0f)
+    var settingsAnimationsRow = HitRect(0f, 0f, 0f, 0f)
+
     var settingsGameplayHeaderY: Float = 0f
     var settingsGameplayCard = HitRect(0f, 0f, 0f, 0f)
     var settingsDifficultyRow = HitRect(0f, 0f, 0f, 0f)
     var settingsWallModeRow = HitRect(0f, 0f, 0f, 0f)
     var settingsControlModeRow = HitRect(0f, 0f, 0f, 0f)
-
-    var settingsA11yHeaderY: Float = 0f
-    var settingsA11yCard = HitRect(0f, 0f, 0f, 0f)
-    var settingsReducedMotionRow = HitRect(0f, 0f, 0f, 0f)
 
     var settingsSupportHeaderY: Float = 0f
     var settingsSupportCard = HitRect(0f, 0f, 0f, 0f)
@@ -106,13 +110,16 @@ internal class UiLayoutState {
         titleCardW = contentW
         titleCenterY = cy
 
-        titleSummaryCard = HitRect(contentX, cy + 28f, contentW, 92f)
-        titleDifficultyRect = HitRect(contentX, cy - 42f, contentW, 54f)
-        titlePlayRect = HitRect(contentX, cy - 118f, contentW, 60f)
+        titleSummaryCard = HitRect(contentX, cy + 44f, contentW, 90f)
+        titleDifficultyRect = HitRect(contentX, cy - 22f, contentW, 52f)
 
         val halfW = (contentW - 12f) * 0.5f
-        titleSettingsRect = HitRect(contentX, cy - 182f, halfW, 52f)
-        titleAboutRect = HitRect(contentX + halfW + 12f, cy - 182f, halfW, 52f)
+        titleSnakeStyleRect = HitRect(contentX, cy - 84f, halfW, 48f)
+        titleFoodStyleRect = HitRect(contentX + halfW + 12f, cy - 84f, halfW, 48f)
+
+        titlePlayRect = HitRect(contentX, cy - 158f, contentW, 60f)
+        titleSettingsRect = HitRect(contentX, cy - 222f, halfW, 52f)
+        titleAboutRect = HitRect(contentX + halfW + 12f, cy - 222f, halfW, 52f)
     }
 
     private fun recomputeHud() {
@@ -179,7 +186,7 @@ internal class UiLayoutState {
 
         val sectionCount = 4
         val sectionGapCount = 3
-        val totalRows = 9
+        val totalRows = 11
 
         var headerH = (usableH * 0.023f).coerceIn(15f, 22f)
         var headerGap = (usableH * 0.007f).coerceIn(4f, 8f)
@@ -213,7 +220,16 @@ internal class UiLayoutState {
         settingsHapticsRow = HitRect(containerX, cursorY - rowH * 3f, containerW, rowH)
         cursorY -= (rowH * 3f + sectionGap)
 
-        // 2. Gameplay (3 rows: Difficulty, Arena Walls, Control Mode)
+        // 2. Appearance (3 rows: Snake Style, Apple Style, Animations)
+        settingsAppearanceHeaderY = cursorY - headerH * 0.5f
+        cursorY -= (headerH + headerGap)
+        settingsAppearanceCard = HitRect(containerX, cursorY - rowH * 3f, containerW, rowH * 3f)
+        settingsSnakeStyleRow = HitRect(containerX, cursorY - rowH, containerW, rowH)
+        settingsFoodStyleRow = HitRect(containerX, cursorY - rowH * 2f, containerW, rowH)
+        settingsAnimationsRow = HitRect(containerX, cursorY - rowH * 3f, containerW, rowH)
+        cursorY -= (rowH * 3f + sectionGap)
+
+        // 3. Gameplay (3 rows: Difficulty, Arena Walls, Control Mode)
         settingsGameplayHeaderY = cursorY - headerH * 0.5f
         cursorY -= (headerH + headerGap)
         settingsGameplayCard = HitRect(containerX, cursorY - rowH * 3f, containerW, rowH * 3f)
@@ -221,13 +237,6 @@ internal class UiLayoutState {
         settingsWallModeRow = HitRect(containerX, cursorY - rowH * 2f, containerW, rowH)
         settingsControlModeRow = HitRect(containerX, cursorY - rowH * 3f, containerW, rowH)
         cursorY -= (rowH * 3f + sectionGap)
-
-        // 3. Accessibility (1 row)
-        settingsA11yHeaderY = cursorY - headerH * 0.5f
-        cursorY -= (headerH + headerGap)
-        settingsA11yCard = HitRect(containerX, cursorY - rowH, containerW, rowH)
-        settingsReducedMotionRow = HitRect(containerX, cursorY - rowH, containerW, rowH)
-        cursorY -= (rowH + sectionGap)
 
         // 4. Support (2 rows: Rate Us + About Simple Snake)
         settingsSupportHeaderY = cursorY - headerH * 0.5f
@@ -281,6 +290,8 @@ internal fun routeTouchDown(
                 }
                 UiAction.SelectDifficulty(target)
             }
+            layout.titleSnakeStyleRect.contains(worldX, worldY) -> UiAction.CycleSnakeStyle
+            layout.titleFoodStyleRect.contains(worldX, worldY) -> UiAction.CycleFoodStyle
             layout.titleSettingsRect.contains(worldX, worldY) -> UiAction.OpenSettings
             layout.titleAboutRect.contains(worldX, worldY) -> UiAction.OpenAbout
             else -> null
@@ -291,10 +302,12 @@ internal fun routeTouchDown(
             layout.settingsSoundRow.contains(worldX, worldY) -> UiAction.ToggleSound
             layout.settingsMusicRow.contains(worldX, worldY) -> UiAction.ToggleMusic
             layout.settingsHapticsRow.contains(worldX, worldY) -> UiAction.ToggleHaptics
+            layout.settingsSnakeStyleRow.contains(worldX, worldY) -> UiAction.CycleSnakeStyle
+            layout.settingsFoodStyleRow.contains(worldX, worldY) -> UiAction.CycleFoodStyle
+            layout.settingsAnimationsRow.contains(worldX, worldY) -> UiAction.ToggleAnimations
             layout.settingsDifficultyRow.contains(worldX, worldY) -> UiAction.CycleDifficulty
             layout.settingsWallModeRow.contains(worldX, worldY) -> UiAction.ToggleWallMode
             layout.settingsControlModeRow.contains(worldX, worldY) -> UiAction.ToggleControlMode
-            layout.settingsReducedMotionRow.contains(worldX, worldY) -> UiAction.ToggleReducedMotion
             layout.settingsRateRow.contains(worldX, worldY) -> UiAction.RateApp
             layout.settingsAboutRow.contains(worldX, worldY) -> UiAction.OpenAbout
             else -> null

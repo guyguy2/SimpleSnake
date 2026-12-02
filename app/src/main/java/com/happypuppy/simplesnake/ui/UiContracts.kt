@@ -10,12 +10,16 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.utils.Disposable
 import com.happypuppy.simplesnake.core.ControlMode
 import com.happypuppy.simplesnake.core.Difficulty
+import com.happypuppy.simplesnake.core.Direction
+import com.happypuppy.simplesnake.core.FoodStyle
 import com.happypuppy.simplesnake.core.GamePhase
 import com.happypuppy.simplesnake.core.SnakeSimulation
+import com.happypuppy.simplesnake.core.SnakeStyle
 import com.happypuppy.simplesnake.core.WallMode
 import com.happypuppy.simplesnake.data.GameSettings
 import com.happypuppy.simplesnake.render.BoardLayout
 import com.happypuppy.simplesnake.render.SnakeSprites
+import com.happypuppy.simplesnake.render.StylePreviewPrimitives
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -39,7 +43,9 @@ sealed interface UiAction {
     data object ToggleSound : UiAction
     data object ToggleMusic : UiAction
     data object ToggleHaptics : UiAction
-    data object ToggleReducedMotion : UiAction
+    data object ToggleAnimations : UiAction
+    data object CycleSnakeStyle : UiAction
+    data object CycleFoodStyle : UiAction
     data object CycleDifficulty : UiAction
     data class SelectDifficulty(val difficulty: Difficulty) : UiAction
     data object ToggleWallMode : UiAction
@@ -395,7 +401,7 @@ class UiOverlayRenderer(
                 }
             }
             ScreenRoute.SETTINGS -> renderSettings(batch, shapes, font, settings, appVersionName, appVersionCode)
-            ScreenRoute.ABOUT -> renderAbout(batch, shapes, font, appVersionName, appVersionCode)
+            ScreenRoute.ABOUT -> renderAbout(batch, shapes, font, settings, appVersionName, appVersionCode)
         }
 
         font.data.setScale(1f)
@@ -449,7 +455,8 @@ class UiOverlayRenderer(
         val summary = uiLayout.titleSummaryCard
         val diffRect = uiLayout.titleDifficultyRect
 
-        val bgTex = sprites?.bgArena
+        val useCyberBackdrop = settings.snakeStyle == SnakeStyle.CYBER || settings.foodStyle == FoodStyle.PLASMA
+        val bgTex = if (useCyberBackdrop) sprites?.bgArena else null
         if (bgTex != null) {
             val scale = max(worldW / bgTex.width.toFloat(), worldH / bgTex.height.toFloat())
             val drawW = bgTex.width * scale
@@ -470,8 +477,23 @@ class UiOverlayRenderer(
         }
         shapes.rect(0f, 0f, worldW, worldH)
 
-        // Hero Snake emblem.
-        GameUiPrimitives.drawBrandEmblem(shapes, cx, cy + 252f, 62f)
+        // Hero Emblem with live Snake + Food style preview.
+        val heroX = cx
+        val heroY = cy + 252f
+        val heroSize = 64f
+        val heroBorder = StylePreviewPrimitives.snakeBodyColorForPreview(settings.snakeStyle)
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes, heroX - heroSize * 0.5f, heroY - heroSize * 0.5f, heroSize, heroSize, heroSize * 0.25f, heroBorder
+        )
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes, heroX - heroSize * 0.5f + 3f, heroY - heroSize * 0.5f + 3f, heroSize - 6f, heroSize - 6f, heroSize * 0.20f, GameUiPalette.BG_CANVAS
+        )
+        StylePreviewPrimitives.drawSnakeHeadPreviewShapes(
+            shapes, sprites, settings.snakeStyle, heroX - 11f, heroY + 7f, 24f, Direction.RIGHT
+        )
+        StylePreviewPrimitives.drawFoodPreviewShapes(
+            shapes, sprites, settings.foodStyle, heroX + 12f, heroY - 9f, 22f
+        )
 
         // High Score & Best Length Summary Card.
         GameUiPrimitives.drawRoundedRectBordered(
@@ -513,6 +535,32 @@ class UiOverlayRenderer(
             difficultyAccent(settings.difficulty),
         )
 
+        // Snake Style & Apple Style quick-selector pills.
+        val snakeBtn = uiLayout.titleSnakeStyleRect
+        val foodBtn = uiLayout.titleFoodStyleRect
+        GameUiPrimitives.drawRoundedRectBordered(
+            shapes,
+            snakeBtn,
+            12f,
+            GameUiPalette.SURFACE_ELEVATED,
+            GameUiPalette.BORDER_SUBTLE,
+            1.5f,
+        )
+        GameUiPrimitives.drawRoundedRectBordered(
+            shapes,
+            foodBtn,
+            12f,
+            GameUiPalette.SURFACE_ELEVATED,
+            GameUiPalette.BORDER_SUBTLE,
+            1.5f,
+        )
+        StylePreviewPrimitives.drawSnakeHeadPreviewShapes(
+            shapes, sprites, settings.snakeStyle, snakeBtn.x + 24f, snakeBtn.y + snakeBtn.h * 0.5f, 24f, Direction.RIGHT
+        )
+        StylePreviewPrimitives.drawFoodPreviewShapes(
+            shapes, sprites, settings.foodStyle, foodBtn.x + 24f, foodBtn.y + foodBtn.h * 0.5f, 24f
+        )
+
         // Primary PLAY CTA & secondary buttons.
         GameUiPrimitives.drawButtonFilled(shapes, uiLayout.titlePlayRect, GameUiPalette.ACCENT_PRIMARY, 14f)
         GameUiPrimitives.drawRoundedRectBordered(
@@ -534,11 +582,24 @@ class UiOverlayRenderer(
         shapes.end()
 
         batch.begin()
+        StylePreviewPrimitives.drawSnakeHeadPreviewSprite(
+            batch, sprites, settings.snakeStyle, heroX - 11f, heroY + 7f, 24f, 270f
+        )
+        StylePreviewPrimitives.drawFoodPreviewSprite(
+            batch, sprites, settings.foodStyle, heroX + 12f, heroY - 9f, 22f
+        )
+        StylePreviewPrimitives.drawSnakeHeadPreviewSprite(
+            batch, sprites, settings.snakeStyle, snakeBtn.x + 24f, snakeBtn.y + snakeBtn.h * 0.5f, 24f, 270f
+        )
+        StylePreviewPrimitives.drawFoodPreviewSprite(
+            batch, sprites, settings.foodStyle, foodBtn.x + 24f, foodBtn.y + foodBtn.h * 0.5f, 24f
+        )
+
         drawCenteredText(
-            batch, font, "SIMPLE SNAKE", cx, cy + 190f, 2.30f, GameUiPalette.TEXT_PRIMARY
+            batch, font, "SIMPLE SNAKE", cx, cy + 194f, 2.30f, GameUiPalette.TEXT_PRIMARY
         )
         drawCenteredText(
-            batch, font, "GROW LONG. DON'T CRASH.", cx, cy + 150f, 0.98f, GameUiPalette.TEXT_SECONDARY
+            batch, font, "GROW LONG. DON'T CRASH.", cx, cy + 156f, 0.98f, GameUiPalette.TEXT_SECONDARY
         )
 
         val leftColX = summary.x + summary.w * 0.25f
@@ -560,6 +621,25 @@ class UiOverlayRenderer(
         drawDifficultySegmentLabel(batch, font, "EASY", diffRect.x + segPad + segW * 0.5f, segCenterY, settings.difficulty == Difficulty.EASY)
         drawDifficultySegmentLabel(batch, font, "NORMAL", diffRect.x + segPad * 2f + segW * 1.5f, segCenterY, settings.difficulty == Difficulty.NORMAL)
         drawDifficultySegmentLabel(batch, font, "HARD", diffRect.x + segPad * 3f + segW * 2.5f, segCenterY, settings.difficulty == Difficulty.HARD)
+
+        drawLeftText(
+            batch,
+            font,
+            "SNAKE: ${settings.snakeStyle.displayName.uppercase()}",
+            snakeBtn.x + 44f,
+            snakeBtn.y + snakeBtn.h * 0.5f,
+            0.84f,
+            GameUiPalette.TEXT_PRIMARY,
+        )
+        drawLeftText(
+            batch,
+            font,
+            "APPLE: ${settings.foodStyle.displayName.uppercase()}",
+            foodBtn.x + 44f,
+            foodBtn.y + foodBtn.h * 0.5f,
+            0.84f,
+            GameUiPalette.TEXT_PRIMARY,
+        )
 
         drawButtonText(batch, font, "PLAY", uiLayout.titlePlayRect, 1.45f, GameUiPalette.BG_CANVAS)
         drawButtonText(batch, font, "SETTINGS", uiLayout.titleSettingsRect, 1.05f, GameUiPalette.TEXT_PRIMARY)
@@ -891,7 +971,8 @@ class UiOverlayRenderer(
         val topBar = uiLayout.topBarRect
         val backBtn = uiLayout.subscreenBackRect
 
-        val bgTex = sprites?.bgArena
+        val useCyberBackdrop = settings.snakeStyle == SnakeStyle.CYBER || settings.foodStyle == FoodStyle.PLASMA
+        val bgTex = if (useCyberBackdrop) sprites?.bgArena else null
         if (bgTex != null) {
             val scale = max(worldW / bgTex.width.toFloat(), worldH / bgTex.height.toFloat())
             val drawW = bgTex.width * scale
@@ -926,11 +1007,11 @@ class UiOverlayRenderer(
 
         // Option A Grouped Cards.
         drawSettingsCardWithDividers(shapes, uiLayout.settingsAudioCard, rowCount = 3)
+        drawSettingsCardWithDividers(shapes, uiLayout.settingsAppearanceCard, rowCount = 3)
         drawSettingsCardWithDividers(shapes, uiLayout.settingsGameplayCard, rowCount = 3)
-        drawSettingsCardWithDividers(shapes, uiLayout.settingsA11yCard, rowCount = 1)
         drawSettingsCardWithDividers(shapes, uiLayout.settingsSupportCard, rowCount = 2)
 
-        // Switches.
+        // Audio & Feedback switches.
         GameUiPrimitives.drawSwitchControl(
             shapes,
             uiLayout.settingsSoundRow.x + uiLayout.settingsSoundRow.w - 16f,
@@ -949,11 +1030,35 @@ class UiOverlayRenderer(
             uiLayout.settingsHapticsRow.y + uiLayout.settingsHapticsRow.h * 0.5f,
             settings.hapticsEnabled,
         )
+
+        // Appearance: Snake Style preview + pill, Apple Style preview + pill, Animations switch.
+        val snakeRow = uiLayout.settingsSnakeStyleRow
+        val snakePill = HitRect(snakeRow.x + snakeRow.w - 112f, snakeRow.y + (snakeRow.h - 32f) * 0.5f, 96f, 32f)
+        val snakePreviewCx = snakePill.x - 24f
+        val snakePreviewCy = snakeRow.y + snakeRow.h * 0.5f
+        GameUiPrimitives.drawRoundedRectBordered(
+            shapes, snakePill, 16f, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 1f
+        )
+        StylePreviewPrimitives.drawSnakeHeadPreviewShapes(
+            shapes, sprites, settings.snakeStyle, snakePreviewCx, snakePreviewCy, 26f, Direction.RIGHT
+        )
+
+        val foodRow = uiLayout.settingsFoodStyleRow
+        val foodPill = HitRect(foodRow.x + foodRow.w - 112f, foodRow.y + (foodRow.h - 32f) * 0.5f, 96f, 32f)
+        val foodPreviewCx = foodPill.x - 24f
+        val foodPreviewCy = foodRow.y + foodRow.h * 0.5f
+        GameUiPrimitives.drawRoundedRectBordered(
+            shapes, foodPill, 16f, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 1f
+        )
+        StylePreviewPrimitives.drawFoodPreviewShapes(
+            shapes, sprites, settings.foodStyle, foodPreviewCx, foodPreviewCy, 26f
+        )
+
         GameUiPrimitives.drawSwitchControl(
             shapes,
-            uiLayout.settingsReducedMotionRow.x + uiLayout.settingsReducedMotionRow.w - 16f,
-            uiLayout.settingsReducedMotionRow.y + uiLayout.settingsReducedMotionRow.h * 0.5f,
-            settings.reducedMotion,
+            uiLayout.settingsAnimationsRow.x + uiLayout.settingsAnimationsRow.w - 16f,
+            uiLayout.settingsAnimationsRow.y + uiLayout.settingsAnimationsRow.h * 0.5f,
+            settings.animationsEnabled,
         )
 
         // Difficulty pill badge.
@@ -1026,18 +1131,55 @@ class UiOverlayRenderer(
         shapes.end()
 
         batch.begin()
+        StylePreviewPrimitives.drawSnakeHeadPreviewSprite(
+            batch, sprites, settings.snakeStyle, snakePreviewCx, snakePreviewCy, 26f, 270f
+        )
+        StylePreviewPrimitives.drawFoodPreviewSprite(
+            batch, sprites, settings.foodStyle, foodPreviewCx, foodPreviewCy, 26f
+        )
+
         drawLeftText(
             batch, font, "SETTINGS", backBtn.x + backBtn.w + 8f, topBar.y + topBar.h * 0.5f, 1.40f, GameUiPalette.TEXT_PRIMARY
         )
 
         drawSectionHeader(batch, font, "AUDIO & FEEDBACK", uiLayout.settingsAudioCard.x + 4f, uiLayout.settingsAudioHeaderY)
+        drawSectionHeader(batch, font, "APPEARANCE", uiLayout.settingsAppearanceCard.x + 4f, uiLayout.settingsAppearanceHeaderY)
         drawSectionHeader(batch, font, "GAMEPLAY", uiLayout.settingsGameplayCard.x + 4f, uiLayout.settingsGameplayHeaderY)
-        drawSectionHeader(batch, font, "ACCESSIBILITY", uiLayout.settingsA11yCard.x + 4f, uiLayout.settingsA11yHeaderY)
         drawSectionHeader(batch, font, "SUPPORT", uiLayout.settingsSupportCard.x + 4f, uiLayout.settingsSupportHeaderY)
 
-        drawSettingRowText(batch, font, uiLayout.settingsSoundRow, "Sound Effects", "Neon arcade SFX")
+        drawSettingRowText(batch, font, uiLayout.settingsSoundRow, "Sound Effects", "Arcade SFX")
         drawSettingRowText(batch, font, uiLayout.settingsMusicRow, "Arcade Music", "Looping synthwave soundtrack")
         drawSettingRowText(batch, font, uiLayout.settingsHapticsRow, "Haptic Feedback", "Tactile eat & crash")
+
+        drawSettingRowText(batch, font, snakeRow, "Snake Style", settings.snakeStyle.subtitle)
+        drawCenteredText(
+            batch,
+            font,
+            settings.snakeStyle.displayName.uppercase(),
+            snakePill.x + snakePill.w * 0.5f,
+            snakePill.y + snakePill.h * 0.5f,
+            0.88f,
+            GameUiPalette.TEXT_PRIMARY,
+        )
+
+        drawSettingRowText(batch, font, foodRow, "Apple Style", settings.foodStyle.subtitle)
+        drawCenteredText(
+            batch,
+            font,
+            settings.foodStyle.displayName.uppercase(),
+            foodPill.x + foodPill.w * 0.5f,
+            foodPill.y + foodPill.h * 0.5f,
+            0.88f,
+            GameUiPalette.TEXT_PRIMARY,
+        )
+
+        drawSettingRowText(
+            batch,
+            font,
+            uiLayout.settingsAnimationsRow,
+            "Animations",
+            if (settings.animationsEnabled) "Pulses, bursts & shake" else "Simple & calm (minimal)",
+        )
 
         drawSettingRowText(batch, font, diffRow, "Difficulty", "Base speed & score")
         drawCenteredText(
@@ -1102,7 +1244,6 @@ class UiOverlayRenderer(
             if (settings.controlMode == ControlMode.DPAD) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
         )
 
-        drawSettingRowText(batch, font, uiLayout.settingsReducedMotionRow, "Reduced Motion", "Disable shake & flashes")
         drawSettingRowText(batch, font, rateRow, "Rate Us", "Rate Simple Snake on Google Play")
         drawSettingRowText(batch, font, aboutRow, "About Simple Snake", "Version $appVersionName ($appVersionCode)")
 
@@ -1114,6 +1255,7 @@ class UiOverlayRenderer(
         batch: SpriteBatch,
         shapes: ShapeRenderer,
         font: BitmapFont,
+        settings: GameSettings,
         appVersionName: String,
         appVersionCode: Int,
     ) {
@@ -1124,7 +1266,8 @@ class UiOverlayRenderer(
         val backBtn = uiLayout.subscreenBackRect
         val infoCard = uiLayout.aboutInfoCard
 
-        val bgTex = sprites?.bgArena
+        val useCyberBackdrop = settings.snakeStyle == SnakeStyle.CYBER || settings.foodStyle == FoodStyle.PLASMA
+        val bgTex = if (useCyberBackdrop) sprites?.bgArena else null
         if (bgTex != null) {
             val scale = max(worldW / bgTex.width.toFloat(), worldH / bgTex.height.toFloat())
             val drawW = bgTex.width * scale
