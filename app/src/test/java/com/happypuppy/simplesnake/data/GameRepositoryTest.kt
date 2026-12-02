@@ -50,6 +50,7 @@ class GameRepositoryTest {
         assertEquals(0, initial.highScore)
         assertEquals(SnakeEngine.INITIAL_SNAKE_LENGTH, initial.bestLength)
         assertTrue(initial.soundEnabled)
+        assertTrue(initial.musicEnabled)
         assertTrue(initial.hapticsEnabled)
         assertFalse(initial.reducedMotion)
         assertEquals(Difficulty.NORMAL, initial.difficulty)
@@ -59,6 +60,7 @@ class GameRepositoryTest {
         repo.updateSettings {
             it.copy(
                 soundEnabled = false,
+                musicEnabled = false,
                 reducedMotion = true,
                 difficulty = Difficulty.HARD,
                 wallMode = WallMode.WRAP,
@@ -68,6 +70,7 @@ class GameRepositoryTest {
 
         val reloaded = repo.load()
         assertFalse(reloaded.soundEnabled)
+        assertFalse(reloaded.musicEnabled)
         assertTrue(reloaded.reducedMotion)
         assertEquals(Difficulty.HARD, reloaded.difficulty)
         assertEquals(WallMode.WRAP, reloaded.wallMode)
@@ -105,5 +108,18 @@ class GameRepositoryTest {
         assertEquals(480, loaded.highScore)
         assertEquals(25, loaded.bestLength)
         assertEquals(WallMode.SOLID, loaded.wallMode)
+    }
+
+    @Test
+    fun corruptedMusicKeyFallsBackToEnabledWithoutWipingOtherFields() {
+        val store = FakePreferencesStore(failReadKey = GameRepository.KEY_MUSIC_ENABLED)
+        store.putInt(GameRepository.KEY_HIGH_SCORE, 320)
+        store.putBoolean(GameRepository.KEY_SOUND_ENABLED, false)
+        val repo = GameRepository(store)
+
+        val loaded = repo.load()
+        assertEquals(320, loaded.highScore)
+        assertFalse(loaded.soundEnabled)
+        assertTrue(loaded.musicEnabled)
     }
 }

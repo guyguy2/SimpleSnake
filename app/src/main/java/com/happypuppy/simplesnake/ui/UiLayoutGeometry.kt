@@ -46,10 +46,11 @@ internal class UiLayoutState {
     var topBarRect = HitRect(0f, 0f, 0f, 0f)
     var subscreenBackRect = HitRect(0f, 0f, 0f, 0f)
 
-    // Settings Option A Grouped Cards (8 total rows across 4 sections)
+    // Settings Option A Grouped Cards (9 total rows across 4 sections)
     var settingsAudioHeaderY: Float = 0f
     var settingsAudioCard = HitRect(0f, 0f, 0f, 0f)
     var settingsSoundRow = HitRect(0f, 0f, 0f, 0f)
+    var settingsMusicRow = HitRect(0f, 0f, 0f, 0f)
     var settingsHapticsRow = HitRect(0f, 0f, 0f, 0f)
 
     var settingsGameplayHeaderY: Float = 0f
@@ -178,7 +179,7 @@ internal class UiLayoutState {
 
         val sectionCount = 4
         val sectionGapCount = 3
-        val totalRows = 8
+        val totalRows = 9
 
         var headerH = (usableH * 0.023f).coerceIn(15f, 22f)
         var headerGap = (usableH * 0.007f).coerceIn(4f, 8f)
@@ -203,13 +204,14 @@ internal class UiLayoutState {
 
         var cursorY = contentTop
 
-        // 1. Audio & Feedback (2 rows)
+        // 1. Audio & Feedback (3 rows)
         settingsAudioHeaderY = cursorY - headerH * 0.5f
         cursorY -= (headerH + headerGap)
-        settingsAudioCard = HitRect(containerX, cursorY - rowH * 2f, containerW, rowH * 2f)
+        settingsAudioCard = HitRect(containerX, cursorY - rowH * 3f, containerW, rowH * 3f)
         settingsSoundRow = HitRect(containerX, cursorY - rowH, containerW, rowH)
-        settingsHapticsRow = HitRect(containerX, cursorY - rowH * 2f, containerW, rowH)
-        cursorY -= (rowH * 2f + sectionGap)
+        settingsMusicRow = HitRect(containerX, cursorY - rowH * 2f, containerW, rowH)
+        settingsHapticsRow = HitRect(containerX, cursorY - rowH * 3f, containerW, rowH)
+        cursorY -= (rowH * 3f + sectionGap)
 
         // 2. Gameplay (3 rows: Difficulty, Arena Walls, Control Mode)
         settingsGameplayHeaderY = cursorY - headerH * 0.5f
@@ -247,7 +249,7 @@ internal class UiLayoutState {
 
         val backW = containerW.coerceAtMost(220f)
         val backX = (worldW - backW) * 0.5f
-        val backY = (aboutInfoCard.y - 74f).coerceAtLeast(safeBottom + 80f)
+        val backY = (aboutInfoCard.y - 74f).coerceAtLeast(safeBottom + 132f)
         aboutBottomBackRect = HitRect(backX, backY, backW, 50f)
     }
 
@@ -287,6 +289,7 @@ internal fun routeTouchDown(
             layout.subscreenBackRect.contains(worldX, worldY) ||
                 layout.settingsBottomBackRect.contains(worldX, worldY) -> UiAction.CloseSettings
             layout.settingsSoundRow.contains(worldX, worldY) -> UiAction.ToggleSound
+            layout.settingsMusicRow.contains(worldX, worldY) -> UiAction.ToggleMusic
             layout.settingsHapticsRow.contains(worldX, worldY) -> UiAction.ToggleHaptics
             layout.settingsDifficultyRow.contains(worldX, worldY) -> UiAction.CycleDifficulty
             layout.settingsWallModeRow.contains(worldX, worldY) -> UiAction.ToggleWallMode

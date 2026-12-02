@@ -28,6 +28,7 @@ import com.happypuppy.simplesnake.input.GameInputController
 import com.happypuppy.simplesnake.render.BoardLayout
 import com.happypuppy.simplesnake.render.BoardLayoutCalculator
 import com.happypuppy.simplesnake.render.SnakeBoardRenderer
+import com.happypuppy.simplesnake.render.SnakeSprites
 import com.happypuppy.simplesnake.ui.GameUiPalette
 import com.happypuppy.simplesnake.ui.ScreenRoute
 import com.happypuppy.simplesnake.ui.UiAction
@@ -36,6 +37,7 @@ import com.happypuppy.simplesnake.ui.UiOverlayRenderer
 class SimpleSnakeGdxGame(
     private val hapticDriver: HapticDriver = NoOpHapticDriver,
     private val safeInsetsPxProvider: () -> Pair<Float, Float> = { 0f to 0f },
+    private val systemReducedMotionProvider: () -> Boolean = { false },
     private val appVersionName: String = BuildConfig.VERSION_NAME,
     private val appVersionCode: Int = BuildConfig.VERSION_CODE,
     private val simFactory: () -> SnakeSimulation = { SnakeEngine() },
@@ -48,10 +50,12 @@ class SimpleSnakeGdxGame(
     private lateinit var batch: SpriteBatch
     private lateinit var shapes: ShapeRenderer
     private lateinit var font: BitmapFont
+    private var fontScaleFactor: Float = 1f
 
     private lateinit var sim: SnakeSimulation
     private lateinit var repo: GameRepository
     private lateinit var settings: GameSettings
+    private lateinit var sprites: SnakeSprites
     private lateinit var boardRenderer: SnakeBoardRenderer
     private lateinit var audio: SnakeAudioController
     private lateinit var inputController: GameInputController
@@ -74,8 +78,20 @@ class SimpleSnakeGdxGame(
 
         batch = SpriteBatch()
         shapes = ShapeRenderer()
-        font = BitmapFont().apply {
-            region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+        val fontFile = Gdx.files.internal("fonts/arcade_ui.fnt")
+        if (fontFile.exists()) {
+            font = BitmapFont(fontFile).apply {
+                region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+                setUseIntegerPositions(false)
+                setFixedWidthGlyphs("0123456789")
+            }
+            fontScaleFactor = 0.42f
+        } else {
+            font = BitmapFont().apply {
+                region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+                setFixedWidthGlyphs("0123456789")
+            }
+            fontScaleFactor = 1f
         }
 
         repo = GameRepository(storeFactory())
@@ -85,7 +101,8 @@ class SimpleSnakeGdxGame(
             setSummaryStats(settings.highScore, settings.bestLength)
         }
 
-        boardRenderer = SnakeBoardRenderer()
+        sprites = SnakeSprites()
+        boardRenderer = SnakeBoardRenderer(sprites, fontScaleFactor)
         audio = SnakeAudioController(hapticDriver).apply {
             applySettings(settings)
         }
@@ -94,7 +111,7 @@ class SimpleSnakeGdxGame(
         ).apply {
             controlMode = settings.controlMode
         }
-        uiOverlay = UiOverlayRenderer()
+        uiOverlay = UiOverlayRenderer(sprites, fontScaleFactor)
         syncInputEnabled()
 
         Gdx.input.inputProcessor = object : InputAdapter() {
@@ -212,6 +229,9 @@ class SimpleSnakeGdxGame(
         shapes.projectionMatrix = camera.combined
         batch.projectionMatrix = camera.combined
 
+        val effectiveReducedMotion = settings.reducedMotion || systemReducedMotionProvider()
+        audio.syncMusic(route == ScreenRoute.PLAYING && sim.phase == GamePhase.PLAYING)
+
         if (route == ScreenRoute.PLAYING) {
             boardRenderer.render(
                 batch = batch,
@@ -221,7 +241,9 @@ class SimpleSnakeGdxGame(
                 sim = sim,
                 events = frameEvents,
                 dt = dt,
-                reducedMotion = settings.reducedMotion,
+                reducedMotion = effectiveReducedMotion,
+                worldW = worldW,
+                worldH = worldH,
             )
 
             if (sim.phase == GamePhase.PLAYING) {
@@ -264,6 +286,7 @@ class SimpleSnakeGdxGame(
     override fun dispose() {
         uiOverlay.dispose()
         boardRenderer.dispose()
+        sprites.dispose()
         audio.dispose()
         font.dispose()
         shapes.dispose()
@@ -341,6 +364,10 @@ class SimpleSnakeGdxGame(
             }
             UiAction.ToggleSound -> {
                 settings = repo.updateSettings { it.copy(soundEnabled = !it.soundEnabled) }
+                audio.applySettings(settings)
+            }
+            UiAction.ToggleMusic -> {
+                settings = repo.updateSettings { it.copy(musicEnabled = !it.musicEnabled) }
                 audio.applySettings(settings)
             }
             UiAction.ToggleHaptics -> {

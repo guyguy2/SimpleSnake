@@ -15,7 +15,9 @@ import com.happypuppy.simplesnake.core.SnakeSimulation
 import com.happypuppy.simplesnake.core.WallMode
 import com.happypuppy.simplesnake.data.GameSettings
 import com.happypuppy.simplesnake.render.BoardLayout
+import com.happypuppy.simplesnake.render.SnakeSprites
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 enum class ScreenRoute {
@@ -35,6 +37,7 @@ sealed interface UiAction {
     data object CloseAbout : UiAction
     data object BackToTitle : UiAction
     data object ToggleSound : UiAction
+    data object ToggleMusic : UiAction
     data object ToggleHaptics : UiAction
     data object ToggleReducedMotion : UiAction
     data object CycleDifficulty : UiAction
@@ -348,7 +351,10 @@ object GameUiPrimitives {
 /**
  * HappyPuppyApps Option A dark-neon UI overlay renderer matching ZoneCapture's visual system.
  */
-class UiOverlayRenderer : Disposable {
+class UiOverlayRenderer(
+    private val sprites: SnakeSprites? = null,
+    private val fontScaleFactor: Float = 1f,
+) : Disposable {
     private val glyphLayout = GlyphLayout()
     private val uiLayout = UiLayoutState()
 
@@ -443,9 +449,25 @@ class UiOverlayRenderer : Disposable {
         val summary = uiLayout.titleSummaryCard
         val diffRect = uiLayout.titleDifficultyRect
 
+        val bgTex = sprites?.bgArena
+        if (bgTex != null) {
+            val scale = max(worldW / bgTex.width.toFloat(), worldH / bgTex.height.toFloat())
+            val drawW = bgTex.width * scale
+            val drawH = bgTex.height * scale
+            batch.begin()
+            batch.setColor(0.88f, 0.90f, 0.95f, 1f)
+            batch.draw(bgTex, (worldW - drawW) * 0.5f, (worldH - drawH) * 0.5f, drawW, drawH)
+            batch.color = Color.WHITE
+            batch.end()
+        }
+
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        shapes.color = GameUiPalette.BG_CANVAS
+        shapes.color = if (bgTex != null) {
+            Color(0.043f, 0.063f, 0.125f, 0.62f)
+        } else {
+            GameUiPalette.BG_CANVAS
+        }
         shapes.rect(0f, 0f, worldW, worldH)
 
         // Hero Snake emblem.
@@ -512,26 +534,26 @@ class UiOverlayRenderer : Disposable {
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "SIMPLE SNAKE", cx, cy + 190f, 2.30f, GameUiPalette.TEXT_PRIMARY
+        drawCenteredText(
+            batch, font, "SIMPLE SNAKE", cx, cy + 190f, 2.30f, GameUiPalette.TEXT_PRIMARY
         )
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "GROW LONG. DON'T CRASH.", cx, cy + 150f, 0.98f, GameUiPalette.TEXT_SECONDARY
+        drawCenteredText(
+            batch, font, "GROW LONG. DON'T CRASH.", cx, cy + 150f, 0.98f, GameUiPalette.TEXT_SECONDARY
         )
 
         val leftColX = summary.x + summary.w * 0.25f
         val rightColX = summary.x + summary.w * 0.75f
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "HIGH SCORE", leftColX, summary.y + summary.h - 24f, 0.85f, GameUiPalette.TEXT_SECONDARY
+        drawCenteredText(
+            batch, font, "HIGH SCORE", leftColX, summary.y + summary.h - 24f, 0.85f, GameUiPalette.TEXT_SECONDARY
         )
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "${settings.highScore}", leftColX, summary.y + 30f, 1.55f, GameUiPalette.ACCENT_PRIMARY
+        drawCenteredText(
+            batch, font, "${settings.highScore}", leftColX, summary.y + 30f, 1.55f, GameUiPalette.ACCENT_PRIMARY
         )
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "BEST LENGTH", rightColX, summary.y + summary.h - 24f, 0.85f, GameUiPalette.TEXT_SECONDARY
+        drawCenteredText(
+            batch, font, "BEST LENGTH", rightColX, summary.y + summary.h - 24f, 0.85f, GameUiPalette.TEXT_SECONDARY
         )
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "${settings.bestLength}", rightColX, summary.y + 30f, 1.55f, GameUiPalette.ACCENT_SUCCESS
+        drawCenteredText(
+            batch, font, "${settings.bestLength}", rightColX, summary.y + 30f, 1.55f, GameUiPalette.ACCENT_SUCCESS
         )
 
         val segCenterY = diffRect.y + diffRect.h * 0.5f
@@ -553,10 +575,9 @@ class UiOverlayRenderer : Disposable {
         cy: Float,
         selected: Boolean,
     ) {
-        GameUiPrimitives.drawCenteredText(
+        drawCenteredText(
             batch,
             font,
-            glyphLayout,
             label,
             cx,
             cy,
@@ -642,19 +663,18 @@ class UiOverlayRenderer : Disposable {
         val bestScore = maxOf(sim.highScore, settings.highScore, sim.score)
 
         batch.begin()
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, "SCORE", 14f, hud.y + 52f, 0.80f, GameUiPalette.TEXT_SECONDARY
+        drawLeftText(
+            batch, font, "SCORE", 14f, hud.y + 52f, 0.80f, GameUiPalette.TEXT_SECONDARY
         )
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, "${sim.score}", 74f, hud.y + 52f, 1.24f, GameUiPalette.TEXT_PRIMARY
+        drawLeftText(
+            batch, font, "${sim.score}", 74f, hud.y + 52f, 1.24f, GameUiPalette.TEXT_PRIMARY
         )
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, "LEN ${sim.segments.size}", 14f, hud.y + 22f, 0.95f, GameUiPalette.ACCENT_PRIMARY
+        drawLeftText(
+            batch, font, "LEN ${sim.segments.size}", 14f, hud.y + 22f, 0.95f, GameUiPalette.ACCENT_PRIMARY
         )
-        GameUiPrimitives.drawCenteredText(
+        drawCenteredText(
             batch,
             font,
-            glyphLayout,
             sim.wallMode.displayName.uppercase(),
             wallBadge.x + wallBadge.w * 0.5f,
             wallBadge.y + wallBadge.h * 0.5f,
@@ -663,13 +683,12 @@ class UiOverlayRenderer : Disposable {
         )
 
         if (bonus != null) {
-            GameUiPrimitives.drawLeftText(
-                batch, font, glyphLayout, "BONUS", bonusBar.x, hud.y + 50f, 0.82f, GameUiPalette.ACCENT_WARN
+            drawLeftText(
+                batch, font, "BONUS", bonusBar.x, hud.y + 50f, 0.82f, GameUiPalette.ACCENT_WARN
             )
-            GameUiPrimitives.drawRightText(
+            drawRightText(
                 batch,
                 font,
-                glyphLayout,
                 "+${bonus.points}",
                 bonusBar.x + bonusBar.w,
                 hud.y + 50f,
@@ -677,26 +696,24 @@ class UiOverlayRenderer : Disposable {
                 GameUiPalette.ACCENT_WARN,
             )
         } else {
-            GameUiPrimitives.drawLeftText(
-                batch, font, glyphLayout, "BEST", bonusBar.x, hud.y + 52f, 0.80f, GameUiPalette.TEXT_SECONDARY
+            drawLeftText(
+                batch, font, "BEST", bonusBar.x, hud.y + 52f, 0.80f, GameUiPalette.TEXT_SECONDARY
             )
-            GameUiPrimitives.drawRightText(
+            drawRightText(
                 batch,
                 font,
-                glyphLayout,
                 "$bestScore",
                 bonusBar.x + bonusBar.w,
                 hud.y + 52f,
                 1.10f,
                 GameUiPalette.ACCENT_PRIMARY,
             )
-            GameUiPrimitives.drawLeftText(
-                batch, font, glyphLayout, "SPEED", bonusBar.x, hud.y + 22f, 0.80f, GameUiPalette.TEXT_SECONDARY
+            drawLeftText(
+                batch, font, "SPEED", bonusBar.x, hud.y + 22f, 0.80f, GameUiPalette.TEXT_SECONDARY
             )
-            GameUiPrimitives.drawRightText(
+            drawRightText(
                 batch,
                 font,
-                glyphLayout,
                 "LVL ${sim.speedLevel}",
                 bonusBar.x + bonusBar.w,
                 hud.y + 22f,
@@ -737,13 +754,12 @@ class UiOverlayRenderer : Disposable {
 
         batch.begin()
         val cx = card.x + card.w * 0.5f
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "PAUSED", cx, card.y + card.h - 38f, 1.6f, GameUiPalette.TEXT_PRIMARY
+        drawCenteredText(
+            batch, font, "PAUSED", cx, card.y + card.h - 38f, 1.6f, GameUiPalette.TEXT_PRIMARY
         )
-        GameUiPrimitives.drawCenteredText(
+        drawCenteredText(
             batch,
             font,
-            glyphLayout,
             "SCORE ${sim.score} - LEN ${sim.segments.size} - ${sim.wallMode.displayName.uppercase()}",
             cx,
             card.y + card.h - 68f,
@@ -805,10 +821,9 @@ class UiOverlayRenderer : Disposable {
         val bestLen = maxOf(sim.bestLength, settings.bestLength, sim.segments.size)
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(
+        drawCenteredText(
             batch,
             font,
-            glyphLayout,
             if (sim.isVictory) "ARENA CLEARED!" else "GAME OVER",
             cx,
             card.y + card.h - 38f,
@@ -816,29 +831,28 @@ class UiOverlayRenderer : Disposable {
             if (sim.isVictory) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.ACCENT_DANGER,
         )
         if (isNewBest) {
-            GameUiPrimitives.drawCenteredText(
-                batch, font, glyphLayout, "NEW BEST!", cx, badgeY + badgeH * 0.5f, 0.98f, GameUiPalette.BG_CANVAS
+            drawCenteredText(
+                batch, font, "NEW BEST!", cx, badgeY + badgeH * 0.5f, 0.98f, GameUiPalette.BG_CANVAS
             )
         } else {
-            GameUiPrimitives.drawCenteredText(
-                batch, font, glyphLayout, "RUN COMPLETE", cx, badgeY + badgeH * 0.5f, 0.92f, GameUiPalette.TEXT_SECONDARY
+            drawCenteredText(
+                batch, font, "RUN COMPLETE", cx, badgeY + badgeH * 0.5f, 0.92f, GameUiPalette.TEXT_SECONDARY
             )
         }
 
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, "FINAL SCORE", stats.x + 16f, stats.y + stats.h - 26f, 0.92f, GameUiPalette.TEXT_SECONDARY
+        drawLeftText(
+            batch, font, "FINAL SCORE", stats.x + 16f, stats.y + stats.h - 26f, 0.92f, GameUiPalette.TEXT_SECONDARY
         )
-        GameUiPrimitives.drawRightText(
-            batch, font, glyphLayout, "${sim.score}", stats.x + stats.w - 16f, stats.y + stats.h - 26f, 1.30f, GameUiPalette.TEXT_PRIMARY
+        drawRightText(
+            batch, font, "${sim.score}", stats.x + stats.w - 16f, stats.y + stats.h - 26f, 1.30f, GameUiPalette.TEXT_PRIMARY
         )
 
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, "BEST HIGH SCORE", stats.x + 16f, stats.y + stats.h * 0.5f, 0.92f, GameUiPalette.TEXT_SECONDARY
+        drawLeftText(
+            batch, font, "BEST HIGH SCORE", stats.x + 16f, stats.y + stats.h * 0.5f, 0.92f, GameUiPalette.TEXT_SECONDARY
         )
-        GameUiPrimitives.drawRightText(
+        drawRightText(
             batch,
             font,
-            glyphLayout,
             "$bestScore",
             stats.x + stats.w - 16f,
             stats.y + stats.h * 0.5f,
@@ -846,13 +860,12 @@ class UiOverlayRenderer : Disposable {
             if (isNewBest) GameUiPalette.ACCENT_WARN else GameUiPalette.ACCENT_PRIMARY,
         )
 
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, "SNAKE LENGTH", stats.x + 16f, stats.y + 26f, 0.92f, GameUiPalette.TEXT_SECONDARY
+        drawLeftText(
+            batch, font, "SNAKE LENGTH", stats.x + 16f, stats.y + 26f, 0.92f, GameUiPalette.TEXT_SECONDARY
         )
-        GameUiPrimitives.drawRightText(
+        drawRightText(
             batch,
             font,
-            glyphLayout,
             "${sim.segments.size} (BEST $bestLen)",
             stats.x + stats.w - 16f,
             stats.y + 26f,
@@ -878,9 +891,25 @@ class UiOverlayRenderer : Disposable {
         val topBar = uiLayout.topBarRect
         val backBtn = uiLayout.subscreenBackRect
 
+        val bgTex = sprites?.bgArena
+        if (bgTex != null) {
+            val scale = max(worldW / bgTex.width.toFloat(), worldH / bgTex.height.toFloat())
+            val drawW = bgTex.width * scale
+            val drawH = bgTex.height * scale
+            batch.begin()
+            batch.setColor(0.88f, 0.90f, 0.95f, 1f)
+            batch.draw(bgTex, (worldW - drawW) * 0.5f, (worldH - drawH) * 0.5f, drawW, drawH)
+            batch.color = Color.WHITE
+            batch.end()
+        }
+
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        shapes.color = GameUiPalette.BG_CANVAS
+        shapes.color = if (bgTex != null) {
+            Color(0.043f, 0.063f, 0.125f, 0.62f)
+        } else {
+            GameUiPalette.BG_CANVAS
+        }
         shapes.rect(0f, 0f, worldW, worldH)
 
         // Flat Top AppBar.
@@ -896,7 +925,7 @@ class UiOverlayRenderer : Disposable {
         )
 
         // Option A Grouped Cards.
-        drawSettingsCardWithDividers(shapes, uiLayout.settingsAudioCard, rowCount = 2)
+        drawSettingsCardWithDividers(shapes, uiLayout.settingsAudioCard, rowCount = 3)
         drawSettingsCardWithDividers(shapes, uiLayout.settingsGameplayCard, rowCount = 3)
         drawSettingsCardWithDividers(shapes, uiLayout.settingsA11yCard, rowCount = 1)
         drawSettingsCardWithDividers(shapes, uiLayout.settingsSupportCard, rowCount = 2)
@@ -907,6 +936,12 @@ class UiOverlayRenderer : Disposable {
             uiLayout.settingsSoundRow.x + uiLayout.settingsSoundRow.w - 16f,
             uiLayout.settingsSoundRow.y + uiLayout.settingsSoundRow.h * 0.5f,
             settings.soundEnabled,
+        )
+        GameUiPrimitives.drawSwitchControl(
+            shapes,
+            uiLayout.settingsMusicRow.x + uiLayout.settingsMusicRow.w - 16f,
+            uiLayout.settingsMusicRow.y + uiLayout.settingsMusicRow.h * 0.5f,
+            settings.musicEnabled,
         )
         GameUiPrimitives.drawSwitchControl(
             shapes,
@@ -991,8 +1026,8 @@ class UiOverlayRenderer : Disposable {
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, "SETTINGS", backBtn.x + backBtn.w + 8f, topBar.y + topBar.h * 0.5f, 1.40f, GameUiPalette.TEXT_PRIMARY
+        drawLeftText(
+            batch, font, "SETTINGS", backBtn.x + backBtn.w + 8f, topBar.y + topBar.h * 0.5f, 1.40f, GameUiPalette.TEXT_PRIMARY
         )
 
         drawSectionHeader(batch, font, "AUDIO & FEEDBACK", uiLayout.settingsAudioCard.x + 4f, uiLayout.settingsAudioHeaderY)
@@ -1001,13 +1036,13 @@ class UiOverlayRenderer : Disposable {
         drawSectionHeader(batch, font, "SUPPORT", uiLayout.settingsSupportCard.x + 4f, uiLayout.settingsSupportHeaderY)
 
         drawSettingRowText(batch, font, uiLayout.settingsSoundRow, "Sound Effects", "Neon arcade SFX")
+        drawSettingRowText(batch, font, uiLayout.settingsMusicRow, "Arcade Music", "Looping synthwave soundtrack")
         drawSettingRowText(batch, font, uiLayout.settingsHapticsRow, "Haptic Feedback", "Tactile eat & crash")
 
         drawSettingRowText(batch, font, diffRow, "Difficulty", "Base speed & score")
-        GameUiPrimitives.drawCenteredText(
+        drawCenteredText(
             batch,
             font,
-            glyphLayout,
             settings.difficulty.displayName.uppercase(),
             diffPill.x + diffPill.w * 0.5f,
             diffPill.y + diffPill.h * 0.5f,
@@ -1022,20 +1057,18 @@ class UiOverlayRenderer : Disposable {
             "Arena Walls",
             if (settings.wallMode == WallMode.SOLID) "Solid border" else "Wrap-around edges",
         )
-        GameUiPrimitives.drawCenteredText(
+        drawCenteredText(
             batch,
             font,
-            glyphLayout,
             "SOLID",
             wallBox.x + 3f + halfWallW * 0.5f,
             wallBox.y + wallBox.h * 0.5f,
             0.80f,
             if (settings.wallMode == WallMode.SOLID) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
         )
-        GameUiPrimitives.drawCenteredText(
+        drawCenteredText(
             batch,
             font,
-            glyphLayout,
             "WRAP",
             wallBox.x + 3f + halfWallW * 1.5f,
             wallBox.y + wallBox.h * 0.5f,
@@ -1050,20 +1083,18 @@ class UiOverlayRenderer : Disposable {
             "Control Mode",
             if (settings.controlMode == ControlMode.SWIPE) "Swipe anywhere" else "Bottom touch pad",
         )
-        GameUiPrimitives.drawCenteredText(
+        drawCenteredText(
             batch,
             font,
-            glyphLayout,
             "SWIPE",
             ctrlBox.x + 3f + halfCtrlW * 0.5f,
             ctrlBox.y + ctrlBox.h * 0.5f,
             0.80f,
             if (settings.controlMode == ControlMode.SWIPE) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
         )
-        GameUiPrimitives.drawCenteredText(
+        drawCenteredText(
             batch,
             font,
-            glyphLayout,
             "D-PAD",
             ctrlBox.x + 3f + halfCtrlW * 1.5f,
             ctrlBox.y + ctrlBox.h * 0.5f,
@@ -1093,9 +1124,25 @@ class UiOverlayRenderer : Disposable {
         val backBtn = uiLayout.subscreenBackRect
         val infoCard = uiLayout.aboutInfoCard
 
+        val bgTex = sprites?.bgArena
+        if (bgTex != null) {
+            val scale = max(worldW / bgTex.width.toFloat(), worldH / bgTex.height.toFloat())
+            val drawW = bgTex.width * scale
+            val drawH = bgTex.height * scale
+            batch.begin()
+            batch.setColor(0.88f, 0.90f, 0.95f, 1f)
+            batch.draw(bgTex, (worldW - drawW) * 0.5f, (worldH - drawH) * 0.5f, drawW, drawH)
+            batch.color = Color.WHITE
+            batch.end()
+        }
+
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        shapes.color = GameUiPalette.BG_CANVAS
+        shapes.color = if (bgTex != null) {
+            Color(0.043f, 0.063f, 0.125f, 0.62f)
+        } else {
+            GameUiPalette.BG_CANVAS
+        }
         shapes.rect(0f, 0f, worldW, worldH)
 
         // Flat Top AppBar.
@@ -1160,21 +1207,21 @@ class UiOverlayRenderer : Disposable {
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, "ABOUT", backBtn.x + backBtn.w + 8f, topBar.y + topBar.h * 0.5f, 1.40f, GameUiPalette.TEXT_PRIMARY
+        drawLeftText(
+            batch, font, "ABOUT", backBtn.x + backBtn.w + 8f, topBar.y + topBar.h * 0.5f, 1.40f, GameUiPalette.TEXT_PRIMARY
         )
 
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "Simple Snake", cx, topBar.y - 108f, 1.75f, GameUiPalette.TEXT_PRIMARY
+        drawCenteredText(
+            batch, font, "Simple Snake", cx, topBar.y - 108f, 1.75f, GameUiPalette.TEXT_PRIMARY
         )
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "v$appVersionName ($appVersionCode)", cx, verPillY + verPillH * 0.5f, 0.95f, GameUiPalette.TEXT_PRIMARY
+        drawCenteredText(
+            batch, font, "v$appVersionName ($appVersionCode)", cx, verPillY + verPillH * 0.5f, 0.95f, GameUiPalette.TEXT_PRIMARY
         )
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "Classic arcade snake in dark-neon style.", cx, topBar.y - 184f, 0.98f, GameUiPalette.TEXT_SECONDARY
+        drawCenteredText(
+            batch, font, "Classic arcade snake in dark-neon style.", cx, topBar.y - 184f, 0.98f, GameUiPalette.TEXT_SECONDARY
         )
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "Offline-first - No data collected", cx + 10f, trustPillY + trustPillH * 0.5f, 0.90f, GameUiPalette.ACCENT_SUCCESS
+        drawCenteredText(
+            batch, font, "Offline-first - No data collected", cx + 10f, trustPillY + trustPillH * 0.5f, 0.90f, GameUiPalette.ACCENT_SUCCESS
         )
 
         val row1 = HitRect(infoCard.x, infoCard.y + infoCard.h * 0.5f, infoCard.w, infoCard.h * 0.5f)
@@ -1184,11 +1231,18 @@ class UiOverlayRenderer : Disposable {
 
         drawButtonText(batch, font, "BACK", uiLayout.aboutBottomBackRect, 1.05f, GameUiPalette.TEXT_PRIMARY)
 
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "HappyPuppyApps", cx, uiLayout.safeBottom + 46f, 1.05f, GameUiPalette.TEXT_PRIMARY
+        val logo = sprites?.happyPuppyLogo
+        if (logo != null) {
+            val logoH = 52f
+            val logoW = logoH * (logo.width.toFloat() / logo.height.toFloat().coerceAtLeast(1f))
+            batch.color = Color.WHITE
+            batch.draw(logo, cx - logoW * 0.5f, uiLayout.safeBottom + 64f, logoW, logoH)
+        }
+        drawCenteredText(
+            batch, font, "HappyPuppyApps", cx, uiLayout.safeBottom + 46f, 1.05f, GameUiPalette.TEXT_PRIMARY
         )
-        GameUiPrimitives.drawCenteredText(
-            batch, font, glyphLayout, "(c) 2026 HappyPuppyApps", cx, uiLayout.safeBottom + 24f, 0.88f, GameUiPalette.TEXT_SECONDARY
+        drawCenteredText(
+            batch, font, "(c) 2026 HappyPuppyApps", cx, uiLayout.safeBottom + 24f, 0.88f, GameUiPalette.TEXT_SECONDARY
         )
         batch.end()
     }
@@ -1213,8 +1267,8 @@ class UiOverlayRenderer : Disposable {
         leftX: Float,
         centerY: Float,
     ) {
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, text, leftX, centerY, 0.85f, GameUiPalette.ACCENT_PRIMARY
+        drawLeftText(
+            batch, font, text, leftX, centerY, 0.85f, GameUiPalette.ACCENT_PRIMARY
         )
     }
 
@@ -1227,11 +1281,11 @@ class UiOverlayRenderer : Disposable {
     ) {
         val centerY = row.y + row.h * 0.5f
         val verticalOffset = (row.h * 0.16f).coerceIn(10f, 14f)
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, title, row.x + 16f, centerY + verticalOffset, 1.04f, GameUiPalette.TEXT_PRIMARY
+        drawLeftText(
+            batch, font, title, row.x + 16f, centerY + verticalOffset, 1.04f, GameUiPalette.TEXT_PRIMARY
         )
-        GameUiPrimitives.drawLeftText(
-            batch, font, glyphLayout, subtitle, row.x + 16f, centerY - verticalOffset, 0.82f, GameUiPalette.TEXT_SECONDARY
+        drawLeftText(
+            batch, font, subtitle, row.x + 16f, centerY - verticalOffset, 0.82f, GameUiPalette.TEXT_SECONDARY
         )
     }
 
@@ -1243,15 +1297,56 @@ class UiOverlayRenderer : Disposable {
         scale: Float,
         color: Color,
     ) {
-        GameUiPrimitives.drawCenteredText(
+        drawCenteredText(
             batch,
             font,
-            glyphLayout,
             label,
             rect.x + rect.w * 0.5f,
             rect.y + rect.h * 0.5f,
             scale,
             color,
+        )
+    }
+
+    private fun drawCenteredText(
+        batch: SpriteBatch,
+        font: BitmapFont,
+        text: String,
+        centerX: Float,
+        centerY: Float,
+        scale: Float = 1f,
+        color: Color = GameUiPalette.TEXT_PRIMARY,
+    ) {
+        GameUiPrimitives.drawCenteredText(
+            batch, font, glyphLayout, text, centerX, centerY, scale * fontScaleFactor, color
+        )
+    }
+
+    private fun drawLeftText(
+        batch: SpriteBatch,
+        font: BitmapFont,
+        text: String,
+        leftX: Float,
+        centerY: Float,
+        scale: Float = 1f,
+        color: Color = GameUiPalette.TEXT_PRIMARY,
+    ) {
+        GameUiPrimitives.drawLeftText(
+            batch, font, glyphLayout, text, leftX, centerY, scale * fontScaleFactor, color
+        )
+    }
+
+    private fun drawRightText(
+        batch: SpriteBatch,
+        font: BitmapFont,
+        text: String,
+        rightX: Float,
+        centerY: Float,
+        scale: Float = 1f,
+        color: Color = GameUiPalette.TEXT_PRIMARY,
+    ) {
+        GameUiPrimitives.drawRightText(
+            batch, font, glyphLayout, text, rightX, centerY, scale * fontScaleFactor, color
         )
     }
 

@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
+import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.utils.Disposable
 import com.happypuppy.simplesnake.core.BonusFoodState
@@ -17,18 +18,21 @@ import com.happypuppy.simplesnake.core.SnakeSimulation
 import com.happypuppy.simplesnake.core.WallMode
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Dark-neon playfield and VFX renderer sharing ZoneCapture's visual identity:
- * deep navy grid arena, glowing cyan/emerald neon snake ribbon with chevron head,
- * glowing coral food orb, rotating amber bonus star with countdown ring,
- * pooled shockwaves, burst particles, floating score popups, and damped camera shake.
+ * Dark-neon playfield and VFX renderer combining 16-bit cyber-arcade sprites and backdrop
+ * with neon glow halos, pooled shockwaves, burst particles, floating score popups, and damped camera shake.
  */
-class SnakeBoardRenderer : Disposable {
+class SnakeBoardRenderer(
+    private val sprites: SnakeSprites? = null,
+    private val fontScaleFactor: Float = 1f,
+) : Disposable {
 
     private var elapsedTime: Float = 0f
     private var bonusSpinAngle: Float = 0f
@@ -51,6 +55,9 @@ class SnakeBoardRenderer : Disposable {
     private val floatingTexts = Array(MAX_FLOATING_TEXTS) { FloatingText() }
     private var nextTextSlot = 0
 
+    private var segXs = FloatArray(512)
+    private var segYs = FloatArray(512)
+
     fun render(
         batch: SpriteBatch,
         shapes: ShapeRenderer,
@@ -60,6 +67,8 @@ class SnakeBoardRenderer : Disposable {
         events: List<SimEvent>,
         dt: Float,
         reducedMotion: Boolean,
+        worldW: Float = 540f,
+        worldH: Float = 960f,
     ): Pair<Float, Float> {
         val clampedDt = dt.coerceIn(0f, 0.05f)
         elapsedTime += clampedDt
@@ -91,30 +100,90 @@ class SnakeBoardRenderer : Disposable {
         val ox = layout.originX + shakeOffset.first
         val oy = layout.originY + shakeOffset.second
 
+        val bgTex = sprites?.bgArena
+        val hasFoodSprite = sprites?.foodOrbRegion != null
+        val hasBonusSprite = sprites?.bonusStarRegion != null
+        val hasSnakeSprites = sprites != null &&
+            sprites.snakeHeadRegion != null &&
+            sprites.snakeBodyRegion != null &&
+            sprites.snakeTailRegion != null
+
+        // 1. Backdrop pass (SpriteBatch): full-bleed cover-aspect cyber-neon arena chamber.
+        if (bgTex != null) {
+            val scale = max(worldW / bgTex.width.toFloat(), worldH / bgTex.height.toFloat())
+            val drawW = bgTex.width * scale
+            val drawH = bgTex.height * scale
+            batch.begin()
+            batch.setColor(0.88f, 0.90f, 0.95f, 1f)
+            batch.draw(bgTex, (worldW - drawW) * 0.5f, (worldH - drawH) * 0.5f, drawW, drawH)
+            batch.color = Color.WHITE
+            batch.end()
+        }
+
         enableAlphaBlend()
 
-        // 1. Dark-neon arena floor + inner bevel border.
+        // 2. Dark-neon arena floor + inner bevel border.
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        drawArenaFloor(shapes, layout, sim.wallMode, ox, oy)
+        drawArenaFloor(shapes, layout, sim.wallMode, ox, oy, hasBackdrop = bgTex != null)
         shapes.end()
 
-        // 2. Crisp minor & major neon grid lines.
+        // 3. Crisp minor & major neon grid lines.
         drawGridLines(shapes, layout, ox, oy)
 
-        // 3. Filled entities, glowing orbs, smooth neon snake, shockwaves, particles, and flashes.
+        // 4. Vector under-effects: shockwaves, glow auras, countdown ring, and snake connector ribbon.
+        val count = computeSnakeWorldPoints(layout, sim, ox, oy, reducedMotion)
+        enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         drawShockwaves(shapes, layout, ox, oy)
-        sim.food?.let { drawFoodOrb(shapes, layout, it, ox, oy, reducedMotion) }
-        sim.bonusFood?.let { drawBonusOrb(shapes, layout, it, ox, oy, reducedMotion) }
-        drawSnake(shapes, layout, sim, ox, oy, reducedMotion)
+        sim.food?.let {
+            if (hasFoodSprite) {
+                drawFoodGlow(shapes, layout, it, ox, oy, reducedMotion)
+            } else {
+                drawFoodOrb(shapes, layout, it, ox, oy, reducedMotion)
+            }
+        }
+        sim.bonusFood?.let {
+            if (hasBonusSprite) {
+                drawBonusRingAndAura(shapes, layout, it, ox, oy, reducedMotion)
+            } else {
+                drawBonusOrb(shapes, layout, it, ox, oy, reducedMotion)
+            }
+        }
+        if (hasSnakeSprites) {
+            drawSnakeUnderGlow(shapes, layout, sim, count, reducedMotion)
+        } else {
+            drawSnake(shapes, layout, sim, count, reducedMotion)
+        }
+        shapes.end()
+
+        // 5. Sprite pass (SpriteBatch): food orb, bonus star, and tail-to-head snake sprites.
+        if (hasFoodSprite || hasBonusSprite || hasSnakeSprites) {
+            batch.begin()
+            val food = sim.food
+            if (hasFoodSprite && food != null) {
+                drawFoodSprite(batch, sprites!!.foodOrbRegion!!, layout, food, ox, oy, reducedMotion)
+            }
+            val bonus = sim.bonusFood
+            if (hasBonusSprite && bonus != null) {
+                drawBonusSprite(batch, sprites!!.bonusStarRegion!!, layout, bonus, ox, oy, reducedMotion)
+            }
+            if (hasSnakeSprites) {
+                drawSnakeSprites(batch, sprites!!, layout, sim, count, ox, oy, reducedMotion)
+            }
+            batch.color = Color.WHITE
+            batch.end()
+        }
+
+        // 6. Vector over-effects: burst particles, impact flash, and outer neon arena outline.
+        enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
         drawParticles(shapes, ox, oy)
         drawImpactFlash(shapes, layout, ox, oy)
         shapes.end()
 
-        // 4. Outer neon arena outline (solid cyan in SOLID mode, dashed emerald portals in WRAP mode).
         drawArenaOutline(shapes, layout, sim.wallMode, ox, oy, reducedMotion)
 
-        // 5. Floating score / bonus / speed popups.
+        // 7. Floating score / bonus / speed popups.
         drawFloatingTexts(batch, font, ox, oy)
 
         // Restore GL_BLEND for downstream ShapeRenderer callers (e.g., D-Pad overlay & UI).
@@ -254,13 +323,18 @@ class SnakeBoardRenderer : Disposable {
         wallMode: WallMode,
         ox: Float,
         oy: Float,
+        hasBackdrop: Boolean,
     ) {
         // Subtle perimeter wall thickness (matching ZoneCapture's framed dark arena).
         val framePad = 4f
-        shapes.color = if (wallMode == WallMode.SOLID) COLOR_FRAME_FILL else COLOR_WRAP_FRAME_FILL
+        scratchColor.set(if (wallMode == WallMode.SOLID) COLOR_FRAME_FILL else COLOR_WRAP_FRAME_FILL)
+        scratchColor.a = if (hasBackdrop) 0.86f else 1f
+        shapes.color = scratchColor
         shapes.rect(ox - framePad, oy - framePad, layout.boardWidth + framePad * 2f, layout.boardHeight + framePad * 2f)
 
-        shapes.color = COLOR_ARENA_BG
+        scratchColor.set(COLOR_ARENA_BG)
+        scratchColor.a = if (hasBackdrop) 0.78f else 1f
+        shapes.color = scratchColor
         shapes.rect(ox, oy, layout.boardWidth, layout.boardHeight)
     }
 
@@ -304,6 +378,62 @@ class SnakeBoardRenderer : Disposable {
         shapes.end()
     }
 
+    private fun drawFoodGlow(
+        shapes: ShapeRenderer,
+        layout: BoardLayout,
+        food: GridPoint,
+        ox: Float,
+        oy: Float,
+        reducedMotion: Boolean,
+    ) {
+        val cs = layout.cellSize
+        val fx = ox + (food.x + 0.5f) * cs
+        val fy = oy + (layout.gridHeight - 0.5f - food.y) * cs
+        val pulse = if (reducedMotion) 1f else 0.92f + 0.11f * sin(elapsedTime * 6.5f)
+        val r = cs * 0.36f * pulse
+
+        scratchColor.set(COLOR_ORB)
+        scratchColor.a = 0.24f
+        shapes.color = scratchColor
+        shapes.circle(fx, fy, r * 2.0f, 20)
+
+        scratchColor.a = 0.40f
+        shapes.color = scratchColor
+        shapes.circle(fx, fy, r * 1.35f, 18)
+    }
+
+    private fun drawFoodSprite(
+        batch: SpriteBatch,
+        region: TextureRegion,
+        layout: BoardLayout,
+        food: GridPoint,
+        ox: Float,
+        oy: Float,
+        reducedMotion: Boolean,
+    ) {
+        val cs = layout.cellSize
+        val fx = ox + (food.x + 0.5f) * cs
+        val fy = oy + (layout.gridHeight - 0.5f - food.y) * cs
+        val pulse = if (reducedMotion) 1f else 0.94f + 0.08f * sin(elapsedTime * 6.5f)
+        val size = cs * 1.14f * pulse
+        val aspect = region.regionWidth.toFloat() / region.regionHeight.toFloat().coerceAtLeast(1f)
+        val drawH = size
+        val drawW = drawH * aspect
+        batch.color = Color.WHITE
+        batch.draw(
+            region,
+            fx - drawW * 0.5f,
+            fy - drawH * 0.5f,
+            drawW * 0.5f,
+            drawH * 0.5f,
+            drawW,
+            drawH,
+            1f,
+            1f,
+            0f,
+        )
+    }
+
     private fun drawFoodOrb(
         shapes: ShapeRenderer,
         layout: BoardLayout,
@@ -334,6 +464,87 @@ class SnakeBoardRenderer : Disposable {
 
         shapes.color = COLOR_ORB_CORE
         shapes.circle(fx, fy, r * 0.44f, 14)
+    }
+
+    private fun drawBonusRingAndAura(
+        shapes: ShapeRenderer,
+        layout: BoardLayout,
+        bonus: BonusFoodState,
+        ox: Float,
+        oy: Float,
+        reducedMotion: Boolean,
+    ) {
+        val cs = layout.cellSize
+        val bx = ox + (bonus.position.x + 0.5f) * cs
+        val by = oy + (layout.gridHeight - 0.5f - bonus.position.y) * cs
+        val frac = bonus.fractionRemaining
+        val urgencyPulse = if (!reducedMotion && frac < 0.30f) {
+            0.78f + 0.25f * sin(elapsedTime * 18f)
+        } else {
+            1f
+        }
+        val er = cs * 0.38f * urgencyPulse
+
+        val ringR = cs * 0.58f
+        val ringSegments = 24
+        val activeSegs = (ringSegments * frac).toInt().coerceIn(1, ringSegments)
+        scratchColor.set(COLOR_BONUS).lerp(COLOR_ORB, (1f - frac) * 0.55f)
+        scratchColor.a = 0.78f
+        shapes.color = scratchColor
+        val ringThick = (cs * 0.09f).coerceAtLeast(2f)
+        for (k in 0 until activeSegs) {
+            val a1 = HALF_PI - k * (TWO_PI / ringSegments)
+            val a2 = HALF_PI - (k + 1) * (TWO_PI / ringSegments)
+            shapes.rectLine(
+                bx + cos(a1) * ringR,
+                by + sin(a1) * ringR,
+                bx + cos(a2) * ringR,
+                by + sin(a2) * ringR,
+                ringThick,
+            )
+        }
+
+        scratchColor.set(COLOR_BONUS)
+        scratchColor.a = 0.26f
+        shapes.color = scratchColor
+        shapes.circle(bx, by, er * 1.78f, 18)
+    }
+
+    private fun drawBonusSprite(
+        batch: SpriteBatch,
+        region: TextureRegion,
+        layout: BoardLayout,
+        bonus: BonusFoodState,
+        ox: Float,
+        oy: Float,
+        reducedMotion: Boolean,
+    ) {
+        val cs = layout.cellSize
+        val bx = ox + (bonus.position.x + 0.5f) * cs
+        val by = oy + (layout.gridHeight - 0.5f - bonus.position.y) * cs
+        val frac = bonus.fractionRemaining
+        val urgencyPulse = if (!reducedMotion && frac < 0.30f) {
+            0.84f + 0.20f * sin(elapsedTime * 18f)
+        } else {
+            1f
+        }
+        val drawH = cs * 1.24f * urgencyPulse
+        val aspect = region.regionWidth.toFloat() / region.regionHeight.toFloat().coerceAtLeast(1f)
+        val drawW = drawH * aspect
+        val rotDeg = if (reducedMotion) 0f else Math.toDegrees(bonusSpinAngle.toDouble()).toFloat()
+        batch.color = Color.WHITE
+        batch.draw(
+            region,
+            bx - drawW * 0.5f,
+            by - drawH * 0.5f,
+            drawW * 0.5f,
+            drawH * 0.5f,
+            drawW,
+            drawH,
+            1f,
+            1f,
+            rotDeg,
+        )
     }
 
     private fun drawBonusOrb(
@@ -417,16 +628,20 @@ class SnakeBoardRenderer : Disposable {
         shapes.circle(bx, by, er * 0.26f, 10)
     }
 
-    private fun drawSnake(
-        shapes: ShapeRenderer,
+    private fun computeSnakeWorldPoints(
         layout: BoardLayout,
         sim: SnakeSimulation,
         ox: Float,
         oy: Float,
         reducedMotion: Boolean,
-    ) {
+    ): Int {
         val segs = sim.segments
-        if (segs.isEmpty()) return
+        val count = segs.size
+        if (count == 0) return 0
+        if (count > segXs.size) {
+            segXs = FloatArray(count)
+            segYs = FloatArray(count)
+        }
 
         val prev = sim.previousSegments
         val interp = if (reducedMotion || sim.phase != GamePhase.PLAYING || prev.size < 2) {
@@ -437,11 +652,6 @@ class SnakeBoardRenderer : Disposable {
 
         val cs = layout.cellSize
         val gh = layout.gridHeight
-        val count = segs.size
-
-        // Compute world coordinates for each snake node with smooth head & tail interpolation.
-        val xs = FloatArray(count)
-        val ys = FloatArray(count)
         for (i in 0 until count) {
             val cur = segs[i]
             val p = if (i < prev.size) prev[i] else cur
@@ -450,10 +660,164 @@ class SnakeBoardRenderer : Disposable {
             val canInterp = abs(dx) <= 1 && abs(dy) <= 1 && (i == 0 || i == count - 1)
             val gx = if (canInterp) p.x + dx * interp else cur.x.toFloat()
             val gy = if (canInterp) p.y + dy * interp else cur.y.toFloat()
-            xs[i] = ox + (gx + 0.5f) * cs
-            ys[i] = oy + (gh - 0.5f - gy) * cs
+            segXs[i] = ox + (gx + 0.5f) * cs
+            segYs[i] = oy + (gh - 0.5f - gy) * cs
+        }
+        return count
+    }
+
+    private fun drawSnakeUnderGlow(
+        shapes: ShapeRenderer,
+        layout: BoardLayout,
+        sim: SnakeSimulation,
+        count: Int,
+        reducedMotion: Boolean,
+    ) {
+        if (count <= 0) return
+        val segs = sim.segments
+        val cs = layout.cellSize
+        val pulse = if (reducedMotion) 0.90f else 0.84f + 0.16f * sin(elapsedTime * 7.5f)
+
+        for (i in 0 until count) {
+            val t = if (count > 1) i.toFloat() / (count - 1).toFloat() else 0f
+            val taper = 1f - t * 0.34f
+            val rippleBoost = computeRippleBoost(t)
+            val w = cs * (0.70f + rippleBoost * 0.12f) * taper
+            val r = w * 0.5f
+
+            scratchColor.set(COLOR_ACCENT_CYAN).lerp(COLOR_ACCENT_EMERALD, t * 0.85f)
+            scratchColor.a = 0.32f * pulse
+            shapes.color = scratchColor
+            shapes.circle(segXs[i], segYs[i], r, 12)
+
+            if (i + 1 < count && isAdjacent(segs[i], segs[i + 1])) {
+                shapes.rectLine(segXs[i], segYs[i], segXs[i + 1], segYs[i + 1], w * 0.86f)
+            }
+        }
+    }
+
+    private fun drawSnakeSprites(
+        batch: SpriteBatch,
+        sprites: SnakeSprites,
+        layout: BoardLayout,
+        sim: SnakeSimulation,
+        count: Int,
+        @Suppress("UNUSED_PARAMETER") ox: Float,
+        @Suppress("UNUSED_PARAMETER") oy: Float,
+        @Suppress("UNUSED_PARAMETER") reducedMotion: Boolean,
+    ) {
+        if (count <= 0) return
+        val segs = sim.segments
+        val cs = layout.cellSize
+        val headRegion = sprites.snakeHeadRegion ?: return
+        val bodyRegion = sprites.snakeBodyRegion ?: return
+        val tailRegion = sprites.snakeTailRegion ?: return
+
+        // Draw tail -> body -> head so head and forward segments overlap naturally.
+        for (i in count - 1 downTo 1) {
+            val t = if (count > 1) i.toFloat() / (count - 1).toFloat() else 0f
+            val rippleBoost = computeRippleBoost(t)
+            val taper = 1f - t * 0.24f
+
+            if (i == count - 1) {
+                val angleDeg = normalizedNeighborAngleDeg(from = segs[i], to = segs[i - 1])
+                val drawH = cs * 0.94f
+                val aspect = tailRegion.regionWidth.toFloat() / tailRegion.regionHeight.toFloat().coerceAtLeast(1f)
+                val drawW = drawH * aspect
+                batch.color = Color.WHITE
+                batch.draw(
+                    tailRegion,
+                    segXs[i] - drawW * 0.5f,
+                    segYs[i] - drawH * 0.5f,
+                    drawW * 0.5f,
+                    drawH * 0.5f,
+                    drawW,
+                    drawH,
+                    1f,
+                    1f,
+                    angleDeg,
+                )
+            } else {
+                val angleDeg = normalizedNeighborAngleDeg(from = segs[i], to = segs[i - 1])
+                val drawH = cs * (0.96f + rippleBoost * 0.18f) * taper
+                val aspect = bodyRegion.regionWidth.toFloat() / bodyRegion.regionHeight.toFloat().coerceAtLeast(1f)
+                val drawW = drawH * aspect
+                if (rippleBoost > 0.05f) {
+                    val tint = 1f + rippleBoost * 0.15f
+                    batch.setColor(tint.coerceAtMost(1f), 1f, 1f, 1f)
+                } else {
+                    batch.color = Color.WHITE
+                }
+                batch.draw(
+                    bodyRegion,
+                    segXs[i] - drawW * 0.5f,
+                    segYs[i] - drawH * 0.5f,
+                    drawW * 0.5f,
+                    drawH * 0.5f,
+                    drawW,
+                    drawH,
+                    1f,
+                    1f,
+                    angleDeg,
+                )
+            }
         }
 
+        // Head sprite (index 0) rotated by active heading.
+        val headAngle = when (sim.direction) {
+            Direction.UP, Direction.NONE -> 0f
+            Direction.LEFT -> 90f
+            Direction.DOWN -> 180f
+            Direction.RIGHT -> 270f
+        }
+        val headH = cs * 1.28f
+        val headAspect = headRegion.regionWidth.toFloat() / headRegion.regionHeight.toFloat().coerceAtLeast(1f)
+        val headW = headH * headAspect
+        batch.color = Color.WHITE
+        batch.draw(
+            headRegion,
+            segXs[0] - headW * 0.5f,
+            segYs[0] - headH * 0.5f,
+            headW * 0.5f,
+            headH * 0.5f,
+            headW,
+            headH,
+            1f,
+            1f,
+            headAngle,
+        )
+    }
+
+    private fun normalizedNeighborAngleDeg(from: GridPoint, to: GridPoint): Float {
+        val rawDx = to.x - from.x
+        val rawDy = to.y - from.y
+        val dx = when {
+            rawDx > 1 -> -1
+            rawDx < -1 -> 1
+            else -> rawDx
+        }
+        val dy = when {
+            rawDy > 1 -> -1
+            rawDy < -1 -> 1
+            else -> rawDy
+        }
+        // Grid Y increases downward; world Y increases upward.
+        val wx = dx.toFloat()
+        val wy = -dy.toFloat()
+        if (wx == 0f && wy == 0f) return 0f
+        return Math.toDegrees(atan2(wy.toDouble(), wx.toDouble())).toFloat() - 90f
+    }
+
+    private fun drawSnake(
+        shapes: ShapeRenderer,
+        layout: BoardLayout,
+        sim: SnakeSimulation,
+        count: Int,
+        reducedMotion: Boolean,
+    ) {
+        if (count <= 0) return
+        val segs = sim.segments
+        val cs = layout.cellSize
         val pulse = if (reducedMotion) 0.90f else 0.84f + 0.16f * sin(elapsedTime * 7.5f)
 
         // Pass 1: Soft outer neon cyan aura ribbon.
@@ -466,10 +830,10 @@ class SnakeBoardRenderer : Disposable {
             scratchColor.set(COLOR_ACCENT_CYAN).lerp(COLOR_SNAKE_TAIL_GLOW, t)
             scratchColor.a = 0.26f * pulse
             shapes.color = scratchColor
-            shapes.circle(xs[i], ys[i], r, 12)
+            shapes.circle(segXs[i], segYs[i], r, 12)
 
             if (i + 1 < count && isAdjacent(segs[i], segs[i + 1])) {
-                shapes.rectLine(xs[i], ys[i], xs[i + 1], ys[i + 1], w)
+                shapes.rectLine(segXs[i], segYs[i], segXs[i + 1], segYs[i + 1], w)
             }
         }
 
@@ -487,10 +851,10 @@ class SnakeBoardRenderer : Disposable {
             }
             scratchColor.a = 0.96f
             shapes.color = scratchColor
-            shapes.circle(xs[i], ys[i], r, 12)
+            shapes.circle(segXs[i], segYs[i], r, 12)
 
             if (i + 1 < count && isAdjacent(segs[i], segs[i + 1])) {
-                shapes.rectLine(xs[i], ys[i], xs[i + 1], ys[i + 1], w)
+                shapes.rectLine(segXs[i], segYs[i], segXs[i + 1], segYs[i + 1], w)
             }
         }
 
@@ -504,15 +868,15 @@ class SnakeBoardRenderer : Disposable {
             scratchColor2.set(COLOR_SNAKE_CORE).lerp(COLOR_TEXT_CYAN, t)
             scratchColor2.a = 0.92f
             shapes.color = scratchColor2
-            shapes.circle(xs[i], ys[i], r, 10)
+            shapes.circle(segXs[i], segYs[i], r, 10)
 
             if (i + 1 < count && isAdjacent(segs[i], segs[i + 1])) {
-                shapes.rectLine(xs[i], ys[i], xs[i + 1], ys[i + 1], w)
+                shapes.rectLine(segXs[i], segYs[i], segXs[i + 1], segYs[i + 1], w)
             }
         }
 
         // Pass 4: Crisp ZoneCapture-style directional chevron head on top of segment 0.
-        drawSnakeHead(shapes, xs[0], ys[0], cs, sim.direction, reducedMotion)
+        drawSnakeHead(shapes, segXs[0], segYs[0], cs, sim.direction, reducedMotion)
     }
 
     private fun drawSnakeHead(
@@ -704,7 +1068,7 @@ class SnakeBoardRenderer : Disposable {
             val t = (ft.age / ft.duration).coerceIn(0f, 1f)
             val alpha = if (t < 0.7f) 1f else (1f - (t - 0.7f) / 0.3f).coerceIn(0f, 1f)
 
-            font.data.setScale(ft.scale)
+            font.data.setScale(ft.scale * fontScaleFactor)
             glyphLayout.setText(font, ft.text)
             val tx = ox + ft.x - glyphLayout.width * 0.5f
             val ty = oy + ft.y + glyphLayout.height * 0.5f

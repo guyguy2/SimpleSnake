@@ -1,6 +1,7 @@
 package com.happypuppy.simplesnake.audio
 
 import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.audio.Music
 import com.badlogic.gdx.audio.Sound
 import com.badlogic.gdx.utils.Disposable
 import com.badlogic.gdx.utils.TimeUtils
@@ -33,10 +34,12 @@ open class SnakeAudioController(
     protected val hapticDriver: HapticDriver,
 ) : Disposable {
     protected var soundEnabled: Boolean = true
+    protected var musicEnabled: Boolean = true
     protected var hapticsEnabled: Boolean = true
 
     private val sounds = HashMap<String, Sound>(8)
     private val lastPlayedMs = HashMap<String, Long>(8)
+    private var bgm: Music? = null
     private var assetsLoaded: Boolean = false
     private var disposed: Boolean = false
 
@@ -123,9 +126,32 @@ open class SnakeAudioController(
 
     open fun applySettings(settings: GameSettings) {
         soundEnabled = settings.soundEnabled
+        musicEnabled = settings.musicEnabled
         hapticsEnabled = settings.hapticsEnabled
         if (!soundEnabled) {
             stopAllSounds()
+        }
+        if (!musicEnabled) {
+            pauseMusic()
+        }
+    }
+
+    open fun syncMusic(shouldPlay: Boolean) {
+        if (disposed) return
+        ensureLoaded()
+        val music = bgm ?: return
+        try {
+            if (musicEnabled && shouldPlay) {
+                if (!music.isPlaying) {
+                    music.play()
+                }
+            } else {
+                if (music.isPlaying) {
+                    music.pause()
+                }
+            }
+        } catch (_: Throwable) {
+            // Ignore audio playback errors if backend is paused or unavailable.
         }
     }
 
@@ -144,12 +170,20 @@ open class SnakeAudioController(
 
     open fun onPause() {
         stopAllSounds()
+        pauseMusic()
     }
 
     override fun dispose() {
         if (disposed) return
         disposed = true
         stopAllSounds()
+        try {
+            bgm?.stop()
+            bgm?.dispose()
+        } catch (_: Throwable) {
+            // Ignore audio backend teardown exceptions.
+        }
+        bgm = null
         for (sound in sounds.values) {
             try {
                 sound.dispose()
@@ -175,6 +209,17 @@ open class SnakeAudioController(
             } catch (_: Throwable) {
                 // Skip unavailable audio handle in non-Android test environments.
             }
+        }
+        try {
+            val musicHandle = files.internal(MUSIC_PATH)
+            if (musicHandle.exists()) {
+                bgm = audio.newMusic(musicHandle).apply {
+                    isLooping = true
+                    volume = 0.34f
+                }
+            }
+        } catch (_: Throwable) {
+            // Skip unavailable music handle in non-Android test environments.
         }
     }
 
@@ -210,6 +255,16 @@ open class SnakeAudioController(
         }
     }
 
+    private fun pauseMusic() {
+        try {
+            if (bgm?.isPlaying == true) {
+                bgm?.pause()
+            }
+        } catch (_: Throwable) {
+            // Ignore pause failures on disposed/paused backend.
+        }
+    }
+
     private fun stopAllSounds() {
         for (sound in sounds.values) {
             try {
@@ -231,6 +286,7 @@ open class SnakeAudioController(
         private const val KEY_SPEED_UP = "speed_up"
         private const val KEY_GAME_OVER = "game_over"
         private const val KEY_UI_TAP = "ui_tap"
+        private const val MUSIC_PATH = "music/neon_snake_theme.wav"
 
         private val SFX_PATHS = mapOf(
             KEY_TURN to "sfx/turn.wav",

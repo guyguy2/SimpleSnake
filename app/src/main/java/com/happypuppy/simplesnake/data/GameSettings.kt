@@ -17,6 +17,7 @@ data class GameSettings(
     val highScore: Int = 0,
     val bestLength: Int = SnakeEngine.INITIAL_SNAKE_LENGTH,
     val soundEnabled: Boolean = true,
+    val musicEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val reducedMotion: Boolean = false,
     val difficulty: Difficulty = Difficulty.NORMAL,

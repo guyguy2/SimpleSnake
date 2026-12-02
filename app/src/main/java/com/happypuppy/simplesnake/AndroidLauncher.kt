@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowInsets
 import android.view.WindowManager
 import com.badlogic.gdx.backends.android.AndroidApplication
@@ -46,6 +47,7 @@ class AndroidLauncher : AndroidApplication() {
             SimpleSnakeGdxGame(
                 hapticDriver = hapticDriver,
                 safeInsetsPxProvider = { readWindowSafeInsetsPx() },
+                systemReducedMotionProvider = { readSystemReducedMotion() },
                 appVersionName = BuildConfig.VERSION_NAME,
                 appVersionCode = BuildConfig.VERSION_CODE,
                 onRateApp = { openPlayStore() },
@@ -101,5 +103,18 @@ class AndroidLauncher : AndroidApplication() {
             WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
         )
         return insets.top.toFloat() to insets.bottom.toFloat()
+    }
+
+    private fun readSystemReducedMotion(): Boolean {
+        val animScale = try {
+            Settings.Global.getFloat(
+                contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1.0f,
+            )
+        } catch (_: Exception) {
+            1.0f
+        }
+        return animScale == 0f
     }
 }

@@ -33,6 +33,7 @@ class UiLayoutGeometryTest {
                 layout.gameOverMainMenuRect,
                 layout.subscreenBackRect,
                 layout.settingsSoundRow,
+                layout.settingsMusicRow,
                 layout.settingsHapticsRow,
                 layout.settingsDifficultyRow,
                 layout.settingsWallModeRow,
@@ -47,6 +48,10 @@ class UiLayoutGeometryTest {
                 assertTrue("Width too small ($r) on ${w}x$h", r.w >= UiLayoutState.MIN_TOUCH_TARGET)
                 assertTrue("Height too small ($r) on ${w}x$h", r.h >= UiLayoutState.MIN_TOUCH_TARGET)
             }
+            assertTrue(
+                "About back button overlaps brand badge on ${w}x$h",
+                layout.aboutBottomBackRect.y >= insets.second + 124f,
+            )
         }
     }
 
@@ -80,6 +85,7 @@ class UiLayoutGeometryTest {
             routeTouchDown(layout, r.x + r.w * 0.5f, r.y + r.h * 0.5f, ScreenRoute.SETTINGS, GamePhase.PAUSED)
 
         assertEquals(UiAction.ToggleSound, tapCenter(layout.settingsSoundRow))
+        assertEquals(UiAction.ToggleMusic, tapCenter(layout.settingsMusicRow))
         assertEquals(UiAction.ToggleHaptics, tapCenter(layout.settingsHapticsRow))
         assertEquals(UiAction.CycleDifficulty, tapCenter(layout.settingsDifficultyRow))
         assertEquals(UiAction.ToggleWallMode, tapCenter(layout.settingsWallModeRow))
