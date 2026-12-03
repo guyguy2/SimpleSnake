@@ -25,7 +25,7 @@ class GameRepository(
             soundEnabled = safeGetBoolean(KEY_SOUND_ENABLED, true),
             musicEnabled = safeGetBoolean(KEY_MUSIC_ENABLED, true),
             hapticsEnabled = safeGetBoolean(KEY_HAPTICS_ENABLED, true),
-            animationsEnabled = safeGetBoolean(KEY_ANIMATIONS_ENABLED, false),
+            animationsEnabled = safeGetBoolean(KEY_ANIMATIONS_ENABLED, true),
             snakeStyle = SnakeStyle.fromId(safeGetInt(KEY_SNAKE_STYLE, SnakeStyle.CLASSIC.id)),
             foodStyle = FoodStyle.fromId(safeGetInt(KEY_FOOD_STYLE, FoodStyle.APPLE.id)),
             difficulty = Difficulty.fromId(safeGetInt(KEY_DIFFICULTY, Difficulty.NORMAL.id)),

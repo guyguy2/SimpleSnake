@@ -363,6 +363,11 @@ class UiOverlayRenderer(
 ) : Disposable {
     private val glyphLayout = GlyphLayout()
     private val uiLayout = UiLayoutState()
+    private val scratchColor = Color()
+    private val scratchAccent = Color()
+    private val scratchSuccess = Color()
+    private val scratchTextPrimary = Color()
+    private val scratchTextSecondary = Color()
 
     private var hasComputedLayout: Boolean = false
     private var lastWorldW: Float = -1f
@@ -418,6 +423,186 @@ class UiOverlayRenderer(
     }
 
     override fun dispose() = Unit
+
+    fun renderStartupSplash(
+        batch: SpriteBatch,
+        shapes: ShapeRenderer,
+        font: BitmapFont,
+        worldW: Float,
+        worldH: Float,
+        safeTop: Float,
+        safeBottom: Float,
+        backdropAlpha: Float,
+        contentAlpha: Float,
+        contentScale: Float,
+        progress: Float,
+    ) {
+        val bgAlpha = backdropAlpha.coerceIn(0f, 1f)
+        val fgAlpha = contentAlpha.coerceIn(0f, 1f)
+        if (bgAlpha <= 0.001f && fgAlpha <= 0.001f) return
+
+        ensureFontTabularDigits(font)
+
+        val cx = worldW * 0.5f
+        val topEdge = worldH - safeTop - 24f
+        val bottomEdge = safeBottom + 24f
+        val cy = bottomEdge + (topEdge - bottomEdge) * 0.5f
+        val scale = contentScale.coerceIn(0.85f, 1.05f)
+
+        val mascotY = cy + 124f
+        val studioTitleY = cy + 16f
+        val presentsY = cy - 16f
+        val dividerY = cy - 48f
+        val emblemY = cy - 108f
+        val gameTitleY = cy - 168f
+        val taglineY = cy - 202f
+        val barW = (worldW * 0.42f).coerceIn(160f, 220f)
+        val barH = 4f
+        val barY = safeBottom + 78f
+        val skipHintY = safeBottom + 48f
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+
+        // Full-screen dark canvas backdrop (stays opaque until foreground clears, then fades cleanly).
+        if (bgAlpha > 0.001f) {
+            scratchColor.set(GameUiPalette.BG_CANVAS).apply { a = bgAlpha }
+            shapes.color = scratchColor
+            shapes.rect(0f, 0f, worldW, worldH)
+        }
+
+        if (fgAlpha > 0.001f) {
+            // Subtle ambient cyan/emerald halos behind the studio mascot.
+            scratchAccent.set(GameUiPalette.ACCENT_PRIMARY).apply { a = 0.06f * fgAlpha }
+            shapes.color = scratchAccent
+            shapes.circle(cx, mascotY, 128f * scale, 36)
+            scratchSuccess.set(GameUiPalette.ACCENT_SUCCESS).apply { a = 0.11f * fgAlpha }
+            shapes.color = scratchSuccess
+            shapes.circle(cx, mascotY, 88f * scale, 32)
+
+            // Accent divider pill between studio branding and game identity.
+            scratchAccent.set(GameUiPalette.ACCENT_PRIMARY).apply { a = 0.72f * fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes = shapes,
+                x = cx - 28f,
+                y = dividerY - 1.5f,
+                w = 56f,
+                h = 3f,
+                radius = 1.5f,
+                color = scratchAccent,
+            )
+
+            // Simple Snake neon emblem (coiled emerald snake + head chevron + coral food orb).
+            val emblemSize = 54f * scale
+            val half = emblemSize * 0.5f
+            val ex = cx - half
+            val ey = emblemY - half
+            scratchAccent.set(GameUiPalette.ACCENT_PRIMARY).apply { a = fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(shapes, ex, ey, emblemSize, emblemSize, emblemSize * 0.25f, scratchAccent)
+            scratchColor.set(GameUiPalette.BG_CANVAS).apply { a = fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(shapes, ex + 3f, ey + 3f, emblemSize - 6f, emblemSize - 6f, emblemSize * 0.20f, scratchColor)
+
+            val p1x = cx - emblemSize * 0.24f
+            val p1y = emblemY - emblemSize * 0.20f
+            val p2x = cx
+            val p2y = emblemY - emblemSize * 0.20f
+            val p3x = cx
+            val p3y = emblemY + emblemSize * 0.14f
+            val p4x = cx + emblemSize * 0.20f
+            val p4y = emblemY + emblemSize * 0.14f
+            val thick = emblemSize * 0.11f
+
+            scratchSuccess.set(GameUiPalette.ACCENT_SUCCESS).apply { a = fgAlpha }
+            shapes.color = scratchSuccess
+            shapes.rectLine(p1x, p1y, p2x, p2y, thick)
+            shapes.rectLine(p2x, p2y, p3x, p3y, thick)
+            shapes.rectLine(p3x, p3y, p4x, p4y, thick)
+            shapes.circle(p1x, p1y, thick * 0.5f, 12)
+            shapes.circle(p2x, p2y, thick * 0.5f, 12)
+            shapes.circle(p3x, p3y, thick * 0.5f, 12)
+            shapes.circle(p4x, p4y, thick * 0.5f, 12)
+
+            scratchTextPrimary.set(GameUiPalette.TEXT_PRIMARY).apply { a = fgAlpha }
+            shapes.color = scratchTextPrimary
+            val hs = emblemSize * 0.11f
+            shapes.triangle(
+                p4x + hs * 1.1f, p4y,
+                p4x - hs * 0.6f, p4y + hs * 0.85f,
+                p4x - hs * 0.6f, p4y - hs * 0.85f,
+            )
+
+            val fx = cx + emblemSize * 0.22f
+            val fy = emblemY - emblemSize * 0.20f
+            scratchColor.set(GameUiPalette.ACCENT_DANGER).apply { a = fgAlpha }
+            shapes.color = scratchColor
+            shapes.circle(fx, fy, emblemSize * 0.095f, 16)
+            scratchColor.set(1f, 1f, 1f, fgAlpha)
+            shapes.color = scratchColor
+            shapes.circle(fx, fy, emblemSize * 0.038f, 10)
+
+            // Sleek bottom progress track + fill.
+            scratchColor.set(GameUiPalette.SURFACE_ELEVATED).apply { a = fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes = shapes,
+                x = cx - barW * 0.5f,
+                y = barY,
+                w = barW,
+                h = barH,
+                radius = barH * 0.5f,
+                color = scratchColor,
+            )
+            val fillW = (barW * progress.coerceIn(0f, 1f)).coerceAtLeast(if (progress > 0f) barH else 0f)
+            if (fillW > 0f) {
+                scratchAccent.set(GameUiPalette.ACCENT_PRIMARY).apply { a = fgAlpha }
+                GameUiPrimitives.drawRoundedRectFilled(
+                    shapes = shapes,
+                    x = cx - barW * 0.5f,
+                    y = barY,
+                    w = fillW,
+                    h = barH,
+                    radius = barH * 0.5f,
+                    color = scratchAccent,
+                )
+            }
+        }
+        shapes.end()
+
+        if (fgAlpha <= 0.001f) return
+
+        val logoTexture = sprites?.happyPuppyLogo
+        scratchTextPrimary.set(GameUiPalette.TEXT_PRIMARY).apply { a = fgAlpha }
+        scratchTextSecondary.set(GameUiPalette.TEXT_SECONDARY).apply { a = fgAlpha }
+
+        batch.begin()
+        if (logoTexture != null) {
+            val aspect = logoTexture.width.toFloat() / logoTexture.height.coerceAtLeast(1).toFloat()
+            val drawW = 216f * scale
+            val drawH = drawW / aspect
+            batch.setColor(1f, 1f, 1f, fgAlpha)
+            batch.draw(logoTexture, cx - drawW * 0.5f, mascotY - drawH * 0.5f, drawW, drawH)
+            batch.setColor(1f, 1f, 1f, 1f)
+        }
+
+        drawCenteredText(
+            batch, font, "HAPPY PUPPY APPS", cx, studioTitleY, 1.55f, scratchTextPrimary,
+        )
+        drawCenteredText(
+            batch, font, "PRESENTS", cx, presentsY, 0.86f, scratchTextSecondary,
+        )
+        drawCenteredText(
+            batch, font, "SIMPLE SNAKE", cx, gameTitleY, 2.10f, scratchTextPrimary,
+        )
+        drawCenteredText(
+            batch, font, "GROW LONG. DON'T CRASH.", cx, taglineY, 0.90f, scratchTextSecondary,
+        )
+        drawCenteredText(
+            batch, font, "TAP TO SKIP", cx, skipHintY, 0.82f, scratchTextSecondary,
+        )
+        batch.end()
+
+        font.data.setScale(1f)
+        font.color = Color.WHITE
+    }
 
     private fun ensureFontTabularDigits(font: BitmapFont) {
         if (configuredFont !== font) {

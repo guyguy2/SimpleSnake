@@ -21,7 +21,7 @@ data class GameSettings(
     val soundEnabled: Boolean = true,
     val musicEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
-    val animationsEnabled: Boolean = false,
+    val animationsEnabled: Boolean = true,
     val snakeStyle: SnakeStyle = SnakeStyle.CLASSIC,
     val foodStyle: FoodStyle = FoodStyle.APPLE,
     val difficulty: Difficulty = Difficulty.NORMAL,

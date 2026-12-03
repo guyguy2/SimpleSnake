@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SimpleSnake" parent="@android:style/Theme.NoTitleBar">
+        <item name="android:windowBackground">@color/snake_bg</item>
+        <item name="android:colorBackground">@color/snake_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <!-- Android 12+ system splash theme (Jetpack core-splashscreen). -->
+    <style name="Theme.SimpleSnake.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/snake_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_branding_happy_puppy</item>
+        <item name="postSplashScreenTheme">@style/Theme.SimpleSnake</item>
+    </style>
+</resources>

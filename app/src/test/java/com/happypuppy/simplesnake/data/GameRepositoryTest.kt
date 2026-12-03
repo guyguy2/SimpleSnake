@@ -54,8 +54,8 @@ class GameRepositoryTest {
         assertTrue(initial.soundEnabled)
         assertTrue(initial.musicEnabled)
         assertTrue(initial.hapticsEnabled)
-        assertFalse(initial.animationsEnabled)
-        assertTrue(initial.reducedMotion)
+        assertTrue(initial.animationsEnabled)
+        assertFalse(initial.reducedMotion)
         assertEquals(SnakeStyle.CLASSIC, initial.snakeStyle)
         assertEquals(FoodStyle.APPLE, initial.foodStyle)
         assertEquals(Difficulty.NORMAL, initial.difficulty)
@@ -66,7 +66,7 @@ class GameRepositoryTest {
             it.copy(
                 soundEnabled = false,
                 musicEnabled = false,
-                animationsEnabled = true,
+                animationsEnabled = false,
                 snakeStyle = SnakeStyle.PIXEL,
                 foodStyle = FoodStyle.CHERRY,
                 difficulty = Difficulty.HARD,
@@ -78,8 +78,8 @@ class GameRepositoryTest {
         val reloaded = repo.load()
         assertFalse(reloaded.soundEnabled)
         assertFalse(reloaded.musicEnabled)
-        assertTrue(reloaded.animationsEnabled)
-        assertFalse(reloaded.reducedMotion)
+        assertFalse(reloaded.animationsEnabled)
+        assertTrue(reloaded.reducedMotion)
         assertEquals(SnakeStyle.PIXEL, reloaded.snakeStyle)
         assertEquals(FoodStyle.CHERRY, reloaded.foodStyle)
         assertEquals(Difficulty.HARD, reloaded.difficulty)
@@ -151,7 +151,7 @@ class GameRepositoryTest {
         storeAnim.putInt(GameRepository.KEY_SNAKE_STYLE, SnakeStyle.CYBER.id)
         val loadedAnim = GameRepository(storeAnim).load()
         assertEquals(SnakeStyle.CYBER, loadedAnim.snakeStyle)
-        assertFalse(loadedAnim.animationsEnabled)
-        assertTrue(loadedAnim.reducedMotion)
+        assertTrue(loadedAnim.animationsEnabled)
+        assertFalse(loadedAnim.reducedMotion)
     }
 }

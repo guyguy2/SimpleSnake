@@ -6,9 +6,11 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowInsets
 import android.view.WindowManager
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.badlogic.gdx.backends.android.AndroidApplication
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
 
@@ -22,7 +24,15 @@ class AndroidLauncher : AndroidApplication() {
     @Volatile
     private var hasAppliedInsets: Boolean = false
 
+    @Volatile
+    private var firstFrameRendered: Boolean = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
+        val splashStartMs = SystemClock.uptimeMillis()
+        splashScreen.setKeepOnScreenCondition {
+            !firstFrameRendered && (SystemClock.uptimeMillis() - splashStartMs) < SPLASH_MAX_HOLD_MS
+        }
         super.onCreate(savedInstanceState)
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode =
@@ -51,6 +61,7 @@ class AndroidLauncher : AndroidApplication() {
                 appVersionName = BuildConfig.VERSION_NAME,
                 appVersionCode = BuildConfig.VERSION_CODE,
                 onRateApp = { openPlayStore() },
+                onFirstFrameRendered = { firstFrameRendered = true },
             ),
             config,
         )
@@ -116,5 +127,9 @@ class AndroidLauncher : AndroidApplication() {
             1.0f
         }
         return animScale == 0f
+    }
+
+    companion object {
+        private const val SPLASH_MAX_HOLD_MS = 1_200L
     }
 }
