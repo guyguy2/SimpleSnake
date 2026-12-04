@@ -47,7 +47,7 @@ app/src/main/
 Requires JDK 17+ (e.g., Android Studio's bundled JBR) and Android SDK 36.
 
 ```bash
-# Run all 24 pure-JVM unit tests
+# Run pure-JVM unit tests
 ./gradlew :app:testDebugUnitTest
 
 # Run Android lint checks
@@ -68,7 +68,7 @@ Requires JDK 17+ (e.g., Android Studio's bundled JBR) and Android SDK 36.
 - **Language:** Kotlin (JVM 17 target)
 - **Android SDK:** `minSdk = 31`, `compileSdk = 36`, `targetSdk = 36`
 - **Build:** Android Gradle Plugin `9.5.2`, Gradle `9.9.2`, R8 minification + resource shrinking
-- **Testing:** JUnit `4.13.2` (24 JVM unit tests)
+- **Testing:** JUnit 4 (pure-JVM unit tests)
 
 ## License
 
