@@ -1,11 +1,11 @@
 Simple Snake brings classic arcade snake action to Android with clean, customizable visuals, responsive mobile controls, and zero distractions.
 
-Start with a clean, classic emerald snake and red apple with calm minimal motion by default, or switch styles in seconds right from the Title screen or Settings.
+Start with a clean, classic emerald snake and red apple with smooth animations enabled by default, or switch styles in seconds right from the Title screen or Settings.
 
 CHOOSE YOUR SNAKE & APPLE STYLE
 - 4 Snake Looks: Classic (clean emerald), Pixel (retro 8-bit blocks), Neon (glowing cyan ribbon), and Cyber (16-bit armored serpent).
 - 5 Food Looks: Apple, Cherry, Gem, Orb, and Plasma.
-- Calm by Default: Animations are minimal out of the box, with an optional Animations toggle for bursts, shockwaves, and screen shake.
+- Smooth Animations & Reduced Motion: Crisp bursts, shockwaves, and screen shake are enabled by default, with an Animations toggle in Settings and automatic Android Reduced Motion support.
 
 CLASSIC RULES + LIGHT ARCADE EXTRAS
 - Solid or Wrap Walls: Play with classic solid borders or toggle Wrap-around edges in Settings.
