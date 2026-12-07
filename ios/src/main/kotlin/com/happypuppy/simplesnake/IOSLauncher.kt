@@ -39,6 +39,7 @@ class IOSLauncher : IOSApplication.Delegate() {
             SimpleSnakeGdxGame(
                 hapticDriver = IosHapticDriver(),
                 systemReducedMotionProvider = { readSystemReducedMotion() },
+                safeInsetsPxProvider = { readSafeAreaInsets() },
                 appVersionName = versionName,
                 appVersionCode = versionCode,
                 onRateApp = { openRateApp() },
@@ -96,6 +97,20 @@ class IOSLauncher : IOSApplication.Delegate() {
             versionName to versionCode
         } catch (_: Throwable) {
             DEFAULT_VERSION_NAME to DEFAULT_VERSION_CODE
+        }
+    }
+
+    /**
+     * Top and bottom safe-area insets in points (which equal Gdx pixels in Logical hdpi mode).
+     * libGDX's own safeInsetTop is 0 on iOS 27 because the window is full-screen with no status
+     * bar frame, so without this the HUD draws under the clock and Dynamic Island.
+     */
+    private fun readSafeAreaInsets(): Pair<Float, Float> {
+        return try {
+            val insets = iosApplication?.uiWindow?.safeAreaInsets ?: return 0f to 0f
+            insets.top.toFloat() to insets.bottom.toFloat()
+        } catch (_: Throwable) {
+            0f to 0f
         }
     }
 
