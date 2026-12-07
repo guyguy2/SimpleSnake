@@ -4,6 +4,13 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "robovm") {
+                useModule("com.mobidevelop.robovm:robovm-gradle-plugin:${requested.version}")
+            }
+        }
+    }
 }
 
 dependencyResolutionManagement {
@@ -15,4 +22,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "simple-snake"
-include(":core", ":app")
+include(":core", ":app", ":ios")
