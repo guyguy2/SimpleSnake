@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "simple-snake"
-include(":app")
+include(":core", ":app")

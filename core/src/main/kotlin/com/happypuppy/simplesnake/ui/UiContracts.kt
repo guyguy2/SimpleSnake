@@ -360,6 +360,7 @@ object GameUiPrimitives {
 class UiOverlayRenderer(
     private val sprites: SnakeSprites? = null,
     private val fontScaleFactor: Float = 1f,
+    private val rateAppSubtitle: String = DEFAULT_RATE_APP_SUBTITLE,
 ) : Disposable {
     private val glyphLayout = GlyphLayout()
     private val uiLayout = UiLayoutState()
@@ -1429,7 +1430,7 @@ class UiOverlayRenderer(
             if (settings.controlMode == ControlMode.DPAD) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
         )
 
-        drawSettingRowText(batch, font, rateRow, "Rate Us", "Rate Simple Snake on Google Play")
+        drawSettingRowText(batch, font, rateRow, "Rate Us", rateAppSubtitle)
         drawSettingRowText(batch, font, aboutRow, "About Simple Snake", "Version $appVersionName ($appVersionCode)")
 
         drawButtonText(batch, font, "BACK", uiLayout.settingsBottomBackRect, 1.05f, GameUiPalette.TEXT_PRIMARY)
@@ -1682,5 +1683,9 @@ class UiOverlayRenderer(
         Difficulty.EASY -> GameUiPalette.ACCENT_SUCCESS
         Difficulty.NORMAL -> GameUiPalette.ACCENT_PRIMARY
         Difficulty.HARD -> GameUiPalette.ACCENT_WARN
+    }
+
+    companion object {
+        const val DEFAULT_RATE_APP_SUBTITLE: String = "Rate Simple Snake on Google Play"
     }
 }

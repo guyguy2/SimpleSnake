@@ -83,7 +83,7 @@ class AndroidLauncher : AndroidApplication() {
         runOnUiThread {
             val marketIntent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse(SimpleSnakeGdxGame.playStoreMarketUri(packageName)),
+                Uri.parse(playStoreMarketUri(packageName)),
             ).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -92,7 +92,7 @@ class AndroidLauncher : AndroidApplication() {
             } catch (_: ActivityNotFoundException) {
                 val webIntent = Intent(
                     Intent.ACTION_VIEW,
-                    Uri.parse(SimpleSnakeGdxGame.playStoreWebUrl(packageName)),
+                    Uri.parse(playStoreWebUrl(packageName)),
                 ).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
@@ -131,5 +131,11 @@ class AndroidLauncher : AndroidApplication() {
 
     companion object {
         private const val SPLASH_MAX_HOLD_MS = 1_200L
+
+        internal fun playStoreMarketUri(packageName: String): String =
+            "market://details?id=$packageName"
+
+        internal fun playStoreWebUrl(packageName: String): String =
+            "https://play.google.com/store/apps/details?id=$packageName"
     }
 }

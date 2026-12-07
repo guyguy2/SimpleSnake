@@ -4,7 +4,7 @@ import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.Preferences
 import com.happypuppy.simplesnake.data.PreferencesStore
 
-class AndroidPreferencesStore(
+class GdxPreferencesStore(
     private val prefName: String = "simplesnake_prefs",
 ) : PreferencesStore {
     private val prefs: Preferences by lazy { Gdx.app.getPreferences(prefName) }

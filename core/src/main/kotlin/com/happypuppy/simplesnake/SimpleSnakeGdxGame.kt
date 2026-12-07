@@ -39,11 +39,12 @@ class SimpleSnakeGdxGame(
     private val hapticDriver: HapticDriver = NoOpHapticDriver,
     private val safeInsetsPxProvider: () -> Pair<Float, Float> = { 0f to 0f },
     private val systemReducedMotionProvider: () -> Boolean = { false },
-    private val appVersionName: String = BuildConfig.VERSION_NAME,
-    private val appVersionCode: Int = BuildConfig.VERSION_CODE,
+    private val appVersionName: String = "1.0.0",
+    private val appVersionCode: Int = 1,
     private val simFactory: () -> SnakeSimulation = { SnakeEngine() },
-    private val storeFactory: () -> PreferencesStore = { AndroidPreferencesStore() },
+    private val storeFactory: () -> PreferencesStore = { GdxPreferencesStore() },
     private val onRateApp: () -> Unit = {},
+    private val rateAppSubtitle: String = UiOverlayRenderer.DEFAULT_RATE_APP_SUBTITLE,
     private val onFirstFrameRendered: () -> Unit = {},
 ) : ApplicationAdapter() {
 
@@ -117,7 +118,7 @@ class SimpleSnakeGdxGame(
         ).apply {
             controlMode = settings.controlMode
         }
-        uiOverlay = UiOverlayRenderer(sprites, fontScaleFactor)
+        uiOverlay = UiOverlayRenderer(sprites, fontScaleFactor, rateAppSubtitle)
         syncInputEnabled()
 
         Gdx.input.inputProcessor = object : InputAdapter() {
@@ -491,12 +492,6 @@ class SimpleSnakeGdxGame(
         const val SWIPE_RESERVE_WORLD = 20f
 
         internal fun shouldCatchBackKey(route: ScreenRoute): Boolean = route != ScreenRoute.TITLE
-
-        internal fun playStoreMarketUri(packageName: String): String =
-            "market://details?id=$packageName"
-
-        internal fun playStoreWebUrl(packageName: String): String =
-            "https://play.google.com/store/apps/details?id=$packageName"
     }
 }
 
