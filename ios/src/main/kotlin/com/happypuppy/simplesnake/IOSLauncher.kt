@@ -11,9 +11,14 @@ import org.robovm.apple.foundation.NSURL
 import org.robovm.apple.uikit.UIAccessibilityGlobals
 import org.robovm.apple.uikit.UIApplication
 import org.robovm.apple.uikit.UIApplicationOpenURLOptions
+import org.robovm.objc.ObjCClass
 import org.robovm.objc.block.VoidBooleanBlock
 
 class IOSLauncher : IOSApplication.Delegate() {
+    /** The libGDX application; [IOSSceneDelegate] attaches its window to the UIWindowScene. */
+    internal var iosApplication: IOSApplication? = null
+        private set
+
     override fun createApplication(): IOSApplication {
         val config = IOSApplicationConfiguration().apply {
             useAccelerometer = false
@@ -40,7 +45,7 @@ class IOSLauncher : IOSApplication.Delegate() {
                 rateAppSubtitle = APP_STORE_RATE_SUBTITLE,
             ),
             config,
-        )
+        ).also { iosApplication = it }
     }
 
     /**
@@ -114,6 +119,10 @@ class IOSLauncher : IOSApplication.Delegate() {
         @JvmStatic
         fun main(argv: Array<String>) {
             val pool = NSAutoreleasePool()
+            // RoboVM registers a @CustomClass with the ObjC runtime only once the Java class is
+            // touched. UIKit resolves UISceneDelegateClassName from Info.plist by name, so register
+            // the scene delegate before UIApplication.main or the scene never connects (black screen).
+            ObjCClass.getByType(IOSSceneDelegate::class.java)
             UIApplication.main<UIApplication, IOSLauncher>(argv, null, IOSLauncher::class.java)
             pool.close()
         }
