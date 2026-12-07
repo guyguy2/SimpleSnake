@@ -12,6 +12,10 @@
       </includes>
       <skipPngCrush>true</skipPngCrush>
     </resource>
+    <!-- ios/data/Assets.xcassets (AppIcon + launch color); MobiVM runs actool on any *.xcassets. -->
+    <resource>
+      <directory>data</directory>
+    </resource>
   </resources>
   <forceLinkClasses>
     <pattern>com.badlogic.gdx.scenes.scene2d.ui.*</pattern>
@@ -40,5 +44,6 @@
     <framework>AudioToolbox</framework>
     <framework>AVFoundation</framework>
     <framework>GameController</framework>
+    <framework>StoreKit</framework>
   </frameworks>
 </config>

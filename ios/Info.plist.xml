@@ -45,6 +45,9 @@
     <key>UIViewControllerBasedStatusBarAppearance</key>
     <false/>
     <key>UILaunchScreen</key>
-    <dict/>
+    <dict>
+        <key>UIColorName</key>
+        <string>LaunchBackground</string>
+    </dict>
 </dict>
 </plist>
