@@ -1,5 +1,7 @@
 Simple Snake brings classic arcade snake action to Android with clean, customizable visuals, responsive mobile controls, and zero distractions.
 
+100% offline-first and ad-free - no ads, no accounts, and no internet required.
+
 Start with a clean, classic emerald snake and red apple with smooth animations enabled by default, or switch styles in seconds right from the Title screen or Settings.
 
 CHOOSE YOUR SNAKE & APPLE STYLE
