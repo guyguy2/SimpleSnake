@@ -129,7 +129,7 @@ class IOSLauncher : IOSApplication.Delegate() {
 
         // Numeric Apple app id from App Store Connect (cicd/apps.json `apple_app_id`). Leave blank
         // until the App Store record exists; openRateApp() then uses the system review prompt.
-        private const val APPLE_APP_ID = ""
+        private const val APPLE_APP_ID = "6849610449"
 
         @JvmStatic
         fun main(argv: Array<String>) {
