@@ -11,7 +11,7 @@ A dark-neon arcade Snake game for Android built with **libGDX 1.14.2** and **Kot
 ## Features
 
 - **Selectable Snake & Apple looks (with a clean, simple default):** Choose between **Classic** (default clean emerald snake), **Pixel** (8-bit square blocks), **Neon** (glowing cyan ribbon), and **Cyber** (16-bit armored serpent sprites) for the snake, and **Apple** (default classic red apple), **Cherry**, **Gem**, **Orb**, or **Plasma** for the collectible food, right on the Title screen or in Settings.
-- **Calm minimal-animation default:** Animations default to **OFF** (steady grid steps, zero screen shake, flashes, shockwaves, or particle bursts) and can be enabled anytime via the **Animations** toggle in Settings (while still respecting system `ANIMATOR_DURATION_SCALE == 0`).
+- **Smooth animations on by default (with toggle):** Animations default to **ON** (bursts, shockwaves, and screen shake) and can be toggled off anytime via the **Animations** toggle in Settings (while still respecting system `ANIMATOR_DURATION_SCALE == 0` / Reduce Motion).
 - **16-bit cyber-neon arcade assets (optional theme):** Includes custom pixel-art cyber-arcade arena backdrop (`bg_arena.png`), armored serpent head/body/tail sprites (`snake_head.png`, `snake_body.png`, `snake_tail.png`), plasma food orb (`food_orb.png`), and golden bonus star (`bonus_star.png`), automatically activated when using **Cyber** snake or **Plasma** apple styles.
 - **Crisp 36px BMFont typography & Happy Puppy branding:** Anti-aliased 36px bitmap font (`arcade_ui.fnt`) with fixed-width tabular digits (`0`-`9`) across all HUD counters and Option A dark-neon screens, plus the Happy Puppy Apps brand badge (`happy_puppy_logo.png`) on the About screen.
 - **Classic rules + optional wrap-around walls:** Solid glowing cyan arena walls by default, with a **Solid / Wrap** toggle in Settings (visually indicated by a dashed emerald portal frame and HUD badge).
@@ -72,4 +72,4 @@ Requires JDK 17+ (e.g., Android Studio's bundled JBR) and Android SDK 36.
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+MIT License - see [MIT](LICENSE) for details.
