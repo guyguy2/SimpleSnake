@@ -1503,7 +1503,7 @@ class UiOverlayRenderer(
         )
 
         // Trust Pill.
-        val trustPillW = 290f
+        val trustPillW = 324f
         val trustPillH = 30f
         val trustPillY = topBar.y - 236f
         GameUiPrimitives.drawRoundedRectBordered(
@@ -1549,8 +1549,18 @@ class UiOverlayRenderer(
         drawCenteredText(
             batch, font, "Classic arcade snake in dark-neon style.", cx, topBar.y - 184f, 0.98f, GameUiPalette.TEXT_SECONDARY
         )
+        val trustText = "Offline - Ad-free - No data collected"
+        val baseTrustScale = 0.90f
+        font.data.setScale(baseTrustScale * fontScaleFactor)
+        glyphLayout.setText(font, trustText)
+        val maxTrustW = trustPillW - 44f
+        val trustScale = if (glyphLayout.width > maxTrustW && glyphLayout.width > 0f) {
+            baseTrustScale * (maxTrustW / glyphLayout.width)
+        } else {
+            baseTrustScale
+        }
         drawCenteredText(
-            batch, font, "Offline-first - No data collected", cx + 10f, trustPillY + trustPillH * 0.5f, 0.90f, GameUiPalette.ACCENT_SUCCESS
+            batch, font, trustText, cx + 10f, trustPillY + trustPillH * 0.5f, trustScale, GameUiPalette.ACCENT_SUCCESS
         )
 
         val row1 = HitRect(infoCard.x, infoCard.y + infoCard.h * 0.5f, infoCard.w, infoCard.h * 0.5f)
@@ -1568,10 +1578,10 @@ class UiOverlayRenderer(
             batch.draw(logo, cx - logoW * 0.5f, uiLayout.safeBottom + 64f, logoW, logoH)
         }
         drawCenteredText(
-            batch, font, "HappyPuppyApps", cx, uiLayout.safeBottom + 46f, 1.05f, GameUiPalette.TEXT_PRIMARY
+            batch, font, "Happy Puppy Apps", cx, uiLayout.safeBottom + 46f, 1.05f, GameUiPalette.TEXT_PRIMARY
         )
         drawCenteredText(
-            batch, font, "(c) 2026 HappyPuppyApps", cx, uiLayout.safeBottom + 24f, 0.88f, GameUiPalette.TEXT_SECONDARY
+            batch, font, "(c) 2026 Happy Puppy Apps", cx, uiLayout.safeBottom + 24f, 0.88f, GameUiPalette.TEXT_SECONDARY
         )
         batch.end()
     }
