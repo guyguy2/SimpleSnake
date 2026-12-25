@@ -34,6 +34,7 @@ import com.happypuppy.simplesnake.ui.ScreenRoute
 import com.happypuppy.simplesnake.ui.StartupSplashController
 import com.happypuppy.simplesnake.ui.UiAction
 import com.happypuppy.simplesnake.ui.UiOverlayRenderer
+import com.happypuppy.simplesnake.ui.UiTypography
 
 class SimpleSnakeGdxGame(
     private val hapticDriver: HapticDriver = NoOpHapticDriver,
@@ -91,7 +92,7 @@ class SimpleSnakeGdxGame(
                 setUseIntegerPositions(false)
                 setFixedWidthGlyphs("0123456789")
             }
-            fontScaleFactor = 0.42f
+            fontScaleFactor = UiTypography.ARCADE_FONT_SCALE_FACTOR
         } else {
             font = BitmapFont().apply {
                 region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)

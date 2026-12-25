@@ -4,6 +4,87 @@ import com.happypuppy.simplesnake.core.Difficulty
 import com.happypuppy.simplesnake.core.GamePhase
 
 /**
+ * Pure-Kotlin typography scale tokens for Simple Snake. Each scale is multiplied by
+ * [ARCADE_FONT_SCALE_FACTOR] when the 36px `arcade_ui.fnt` atlas is loaded, so every
+ * value here stays <= 2.38 to keep effective totalScale <= 1.00 (crisp downsampling).
+ */
+internal object UiTypography {
+    /** Base factor that maps the 36px `arcade_ui.fnt` atlas onto the 540u-wide world. */
+    const val ARCADE_FONT_SCALE_FACTOR = 0.42f
+
+    /** Nominal font em-size (`size=36`) of `arcade_ui.fnt` in atlas pixels. */
+    const val ARCADE_FONT_EM_SIZE = 36f
+
+    /** `arcade_ui.fnt` capital ink height (`capHeight` as libGDX computes it) in atlas pixels. */
+    const val ARCADE_FONT_CAP_HEIGHT = 27f
+
+    /** `arcade_ui.fnt` descender depth below the cap baseline (`-descent`) in atlas pixels. */
+    const val ARCADE_FONT_DESCENT = 8f
+
+    // Shared sub-screen chrome (Settings + About)
+    const val SUBSCREEN_TITLE = 1.58f
+    const val SUBSCREEN_BACK_BUTTON = 1.26f
+
+    // Settings
+    const val SETTINGS_SECTION_HEADER = 1.04f
+    const val SETTINGS_ROW_TITLE = 1.26f
+    const val SETTINGS_ROW_SUBTITLE = 1.02f
+    const val SETTINGS_STYLE_PILL = 1.08f
+    const val SETTINGS_DIFFICULTY_PILL = 1.10f
+    const val SETTINGS_SEGMENTED_TOGGLE = 1.06f
+
+    // About
+    const val ABOUT_APP_NAME = 2.00f
+    const val ABOUT_VERSION = 1.12f
+    const val ABOUT_TAGLINE = 1.12f
+    const val ABOUT_TRUST = 1.06f
+    const val ABOUT_STUDIO = 1.22f
+    const val ABOUT_COPYRIGHT = 1.02f
+
+    // Title screen
+    const val TITLE_GAME_NAME = 2.30f
+    const val TITLE_TAGLINE = 1.10f
+    const val TITLE_SUMMARY_LABEL = 1.04f
+    const val TITLE_SUMMARY_VALUE = 1.65f
+    const val TITLE_DIFFICULTY_PILL = 1.14f
+    const val TITLE_STYLE_PILL = 1.05f
+    const val TITLE_PRIMARY_CTA = 1.48f
+    const val TITLE_SECONDARY_BUTTON = 1.24f
+
+    // Startup splash
+    const val SPLASH_STUDIO_TITLE = 1.60f
+    const val SPLASH_PRESENTS = 1.02f
+    const val SPLASH_GAME_NAME = 2.15f
+    const val SPLASH_TAGLINE = 1.06f
+    const val SPLASH_SKIP_HINT = 1.00f
+
+    // Modals (Pause + Game Over)
+    const val MODAL_TITLE = 1.64f
+    const val MODAL_SUBTITLE = 1.04f
+    const val MODAL_PRIMARY_CTA = 1.38f
+    const val MODAL_SECONDARY_BUTTON = 1.26f
+    const val GAME_OVER_BADGE = 1.10f
+    const val GAME_OVER_STATUS = 1.06f
+    const val GAME_OVER_STAT_LABEL = 1.06f
+    const val GAME_OVER_STAT_VALUE_PRIMARY = 1.38f
+    const val GAME_OVER_STAT_VALUE_SECONDARY = 1.24f
+    const val GAME_OVER_STAT_VALUE_LENGTH = 1.08f
+
+    // Playing HUD
+    const val HUD_LABEL = 0.96f
+    const val HUD_SCORE_VALUE = 1.30f
+    const val HUD_LENGTH_VALUE = 1.02f
+    const val HUD_WALL_BADGE = 0.96f
+    const val HUD_BONUS_LABEL = 0.98f
+    const val HUD_BONUS_POINTS = 1.14f
+    const val HUD_BEST_VALUE = 1.18f
+    const val HUD_SPEED_VALUE = 1.02f
+
+    /** Vertical distance from a two-line row's center to each line's center (title up, subtitle down). */
+    fun settingRowLineOffset(rowH: Float): Float = (rowH * 0.19f).coerceIn(11.5f, 17f)
+}
+
+/**
  * Pure-Kotlin Option A layout geometry for all Simple Snake screens and modal overlays.
  * Uses libGDX Y-up virtual world coordinates (0 = bottom, worldH = top) and guarantees
  * >= 48 virtual-unit touch targets across all interactive controls.
@@ -29,6 +110,7 @@ internal class UiLayoutState {
     // Playing Top HUD
     var hudRect = HitRect(0f, 0f, 0f, 0f)
     var hudPauseRect = HitRect(0f, 0f, 0f, 0f)
+    var hudWallBadgeRect = HitRect(0f, 0f, 0f, 0f)
     var hudBonusBarRect = HitRect(0f, 0f, 0f, 0f)
 
     // Modal Pause
@@ -40,6 +122,7 @@ internal class UiLayoutState {
 
     // Game Over Modal
     var gameOverCard = HitRect(0f, 0f, 0f, 0f)
+    var gameOverBadgeRect = HitRect(0f, 0f, 0f, 0f)
     var gameOverStatsRect = HitRect(0f, 0f, 0f, 0f)
     var gameOverPlayAgainRect = HitRect(0f, 0f, 0f, 0f)
     var gameOverMainMenuRect = HitRect(0f, 0f, 0f, 0f)
@@ -60,12 +143,17 @@ internal class UiLayoutState {
     var settingsSnakeStyleRow = HitRect(0f, 0f, 0f, 0f)
     var settingsFoodStyleRow = HitRect(0f, 0f, 0f, 0f)
     var settingsAnimationsRow = HitRect(0f, 0f, 0f, 0f)
+    var settingsSnakeStylePill = HitRect(0f, 0f, 0f, 0f)
+    var settingsFoodStylePill = HitRect(0f, 0f, 0f, 0f)
 
     var settingsGameplayHeaderY: Float = 0f
     var settingsGameplayCard = HitRect(0f, 0f, 0f, 0f)
     var settingsDifficultyRow = HitRect(0f, 0f, 0f, 0f)
     var settingsWallModeRow = HitRect(0f, 0f, 0f, 0f)
     var settingsControlModeRow = HitRect(0f, 0f, 0f, 0f)
+    var settingsDifficultyPill = HitRect(0f, 0f, 0f, 0f)
+    var settingsWallToggle = HitRect(0f, 0f, 0f, 0f)
+    var settingsControlToggle = HitRect(0f, 0f, 0f, 0f)
 
     var settingsSupportHeaderY: Float = 0f
     var settingsSupportCard = HitRect(0f, 0f, 0f, 0f)
@@ -77,8 +165,16 @@ internal class UiLayoutState {
     // About screen
     var aboutContainerX: Float = 0f
     var aboutContainerW: Float = 0f
+    var aboutEmblemCenterY: Float = 0f
+    var aboutTitleY: Float = 0f
+    var aboutVersionPill = HitRect(0f, 0f, 0f, 0f)
+    var aboutTaglineY: Float = 0f
+    var aboutTrustPill = HitRect(0f, 0f, 0f, 0f)
+    var aboutStudioY: Float = 0f
+    var aboutCopyrightY: Float = 0f
     var aboutInfoCard = HitRect(0f, 0f, 0f, 0f)
     var aboutBottomBackRect = HitRect(0f, 0f, 0f, 0f)
+    var aboutColophonLogoRect = HitRect(0f, 0f, 0f, 0f)
 
     init {
         recompute(540f, 960f, 0f, 0f)
@@ -126,6 +222,12 @@ internal class UiLayoutState {
         val hudY = worldH - safeTop - HUD_HEIGHT
         hudRect = HitRect(0f, hudY, worldW, HUD_HEIGHT)
         hudPauseRect = HitRect(worldW - 12f - 52f, hudY + 10f, 52f, 52f)
+        hudWallBadgeRect = HitRect(
+            HUD_WALL_BADGE_X,
+            hudY + HUD_BOTTOM_ROW_OFFSET_Y - HUD_WALL_BADGE_H * 0.5f,
+            HUD_WALL_BADGE_W,
+            HUD_WALL_BADGE_H,
+        )
         val barX = 216f
         val barW = (worldW - barX - 76f).coerceAtLeast(110f)
         hudBonusBarRect = HitRect(barX, hudY + 16f, barW, 12f)
@@ -152,6 +254,14 @@ internal class UiLayoutState {
         val cardX = (worldW - cardW) * 0.5f
         val cardY = (worldH - cardH) * 0.5f
         gameOverCard = HitRect(cardX, cardY, cardW, cardH)
+
+        val cx = cardX + cardW * 0.5f
+        gameOverBadgeRect = HitRect(
+            cx - GAME_OVER_BADGE_W * 0.5f,
+            cardY + cardH - 96f,
+            GAME_OVER_BADGE_W,
+            GAME_OVER_BADGE_H,
+        )
 
         val innerX = cardX + 24f
         val innerW = cardW - 48f
@@ -188,7 +298,7 @@ internal class UiLayoutState {
         val sectionGapCount = 3
         val totalRows = 11
 
-        var headerH = (usableH * 0.023f).coerceIn(15f, 22f)
+        var headerH = (usableH * 0.024f).coerceIn(16f, 22f)
         var headerGap = (usableH * 0.007f).coerceIn(4f, 8f)
         var sectionGap = (usableH * 0.020f).coerceIn(8f, 22f)
 
@@ -196,8 +306,8 @@ internal class UiLayoutState {
         var rawRowH = (usableH - chromeH) / totalRows
 
         if (rawRowH < MIN_TOUCH_TARGET) {
-            headerH = 14f
-            headerGap = 2f
+            headerH = 16f
+            headerGap = 3f
             sectionGap = 6f
             chromeH = sectionCount * (headerH + headerGap) + sectionGapCount * sectionGap
             rawRowH = ((usableH - chromeH) / totalRows).coerceAtLeast(MIN_TOUCH_TARGET)
@@ -227,6 +337,8 @@ internal class UiLayoutState {
         settingsSnakeStyleRow = HitRect(containerX, cursorY - rowH, containerW, rowH)
         settingsFoodStyleRow = HitRect(containerX, cursorY - rowH * 2f, containerW, rowH)
         settingsAnimationsRow = HitRect(containerX, cursorY - rowH * 3f, containerW, rowH)
+        settingsSnakeStylePill = trailingControlRect(settingsSnakeStyleRow, STYLE_PILL_W, STYLE_PILL_H)
+        settingsFoodStylePill = trailingControlRect(settingsFoodStyleRow, STYLE_PILL_W, STYLE_PILL_H)
         cursorY -= (rowH * 3f + sectionGap)
 
         // 3. Gameplay (3 rows: Difficulty, Arena Walls, Control Mode)
@@ -236,6 +348,9 @@ internal class UiLayoutState {
         settingsDifficultyRow = HitRect(containerX, cursorY - rowH, containerW, rowH)
         settingsWallModeRow = HitRect(containerX, cursorY - rowH * 2f, containerW, rowH)
         settingsControlModeRow = HitRect(containerX, cursorY - rowH * 3f, containerW, rowH)
+        settingsDifficultyPill = trailingControlRect(settingsDifficultyRow, DIFFICULTY_PILL_W, DIFFICULTY_PILL_H)
+        settingsWallToggle = trailingControlRect(settingsWallModeRow, SEGMENTED_TOGGLE_W, SEGMENTED_TOGGLE_H)
+        settingsControlToggle = trailingControlRect(settingsControlModeRow, SEGMENTED_TOGGLE_W, SEGMENTED_TOGGLE_H)
         cursorY -= (rowH * 3f + sectionGap)
 
         // 4. Support (2 rows: Rate Us + About Simple Snake)
@@ -252,22 +367,75 @@ internal class UiLayoutState {
         aboutContainerX = containerX
         aboutContainerW = containerW
 
-        val cardTop = topBarRect.y - 266f
-        val cardH = 128f
+        val topY = topBarRect.y
+        val cx = worldW * 0.5f
+        aboutEmblemCenterY = topY - 54f
+        aboutTitleY = topY - 114f
+        aboutVersionPill = HitRect(
+            cx - ABOUT_VERSION_PILL_W * 0.5f,
+            topY - 180f,
+            ABOUT_VERSION_PILL_W,
+            ABOUT_VERSION_PILL_H,
+        )
+        aboutTaglineY = topY - 208f
+        val trustW = ABOUT_TRUST_PILL_W.coerceAtMost(containerW)
+        aboutTrustPill = HitRect(
+            cx - trustW * 0.5f,
+            topY - 268f,
+            trustW,
+            ABOUT_TRUST_PILL_H,
+        )
+
+        val cardTop = topY - 292f
+        val cardH = 152f
         aboutInfoCard = HitRect(containerX, cardTop - cardH, containerW, cardH)
 
         val backW = containerW.coerceAtMost(220f)
         val backX = (worldW - backW) * 0.5f
-        val backY = (aboutInfoCard.y - 74f).coerceAtLeast(safeBottom + 132f)
-        aboutBottomBackRect = HitRect(backX, backY, backW, 50f)
+        val backY = (aboutInfoCard.y - 78f).coerceAtLeast(safeBottom + 138f)
+        aboutBottomBackRect = HitRect(backX, backY, backW, 54f)
+
+        aboutStudioY = safeBottom + 48f
+        aboutCopyrightY = safeBottom + 20f
+        val logoBottomY = safeBottom + 66f
+        val availableLogoH = (aboutBottomBackRect.y - 16f - logoBottomY).coerceIn(48f, 76f)
+        val logoW = availableLogoH * HAPPY_PUPPY_LOGO_ASPECT
+        aboutColophonLogoRect = HitRect(
+            x = (worldW - logoW) * 0.5f,
+            y = logoBottomY,
+            w = logoW,
+            h = availableLogoH,
+        )
     }
 
+    private fun trailingControlRect(row: HitRect, w: Float, h: Float): HitRect =
+        HitRect(row.x + row.w - 16f - w, row.y + (row.h - h) * 0.5f, w, h)
+
     companion object {
+        const val STYLE_PILL_W = 120f
+        const val STYLE_PILL_H = 36f
+        const val DIFFICULTY_PILL_W = 120f
+        const val DIFFICULTY_PILL_H = 36f
+        const val SEGMENTED_TOGGLE_W = 170f
+        const val SEGMENTED_TOGGLE_H = 38f
+        const val HUD_WALL_BADGE_X = 96f
+        const val HUD_WALL_BADGE_W = 78f
+        const val HUD_WALL_BADGE_H = 26f
+        const val HUD_TOP_ROW_OFFSET_Y = 52f
+        const val HUD_BOTTOM_ROW_OFFSET_Y = 22f
+        const val HUD_SCORE_VALUE_X = 78f
+        const val ABOUT_VERSION_PILL_W = 180f
+        const val ABOUT_VERSION_PILL_H = 34f
+        const val ABOUT_TRUST_PILL_W = 420f
+        const val ABOUT_TRUST_PILL_H = 38f
+        const val GAME_OVER_BADGE_W = 156f
+        const val GAME_OVER_BADGE_H = 30f
         const val HUD_HEIGHT = 72f
         const val TOP_BAR_HEIGHT = 60f
         const val MODAL_MAX_W = 420f
         const val SETTINGS_MAX_W = 640f
         const val MIN_TOUCH_TARGET = 48f
+        const val HAPPY_PUPPY_LOGO_ASPECT = 1.5f
     }
 }
 
