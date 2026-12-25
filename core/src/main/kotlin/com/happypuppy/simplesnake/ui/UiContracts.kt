@@ -20,9 +20,11 @@ import com.happypuppy.simplesnake.data.GameSettings
 import com.happypuppy.simplesnake.render.BoardLayout
 import com.happypuppy.simplesnake.render.SnakeSprites
 import com.happypuppy.simplesnake.render.StylePreviewPrimitives
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 enum class ScreenRoute {
     TITLE,
@@ -214,14 +216,288 @@ object GameUiPrimitives {
         }
     }
 
-    fun drawBackArrowIcon(shapes: ShapeRenderer, centerX: Float, centerY: Float, color: Color) {
+    private const val DEG_TO_RAD = (PI / 180.0).toFloat()
+    private val GEAR_COS = FloatArray(8) { i -> cos(i * 45.0 * PI / 180.0).toFloat() }
+    private val GEAR_SIN = FloatArray(8) { i -> sin(i * 45.0 * PI / 180.0).toFloat() }
+
+    fun drawBackArrowIcon(
+        shapes: ShapeRenderer,
+        centerX: Float,
+        centerY: Float,
+        color: Color,
+        scale: Float = 1f,
+    ) {
         shapes.color = color
-        shapes.rect(centerX - 8f, centerY - 1.5f, 18f, 3f)
+        shapes.rect(centerX - 8f * scale, centerY - 1.5f * scale, 18f * scale, 3f * scale)
         shapes.triangle(
-            centerX - 10f, centerY,
-            centerX - 1f, centerY + 8f,
-            centerX - 1f, centerY - 8f,
+            centerX - 10f * scale, centerY,
+            centerX - 1f * scale, centerY + 8f * scale,
+            centerX - 1f * scale, centerY - 8f * scale,
         )
+    }
+
+    fun drawSpeakerIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        muted: Boolean,
+        scale: Float = 1f,
+    ) {
+        shapes.color = color
+        shapes.rect(cx - 8.5f * scale, cy - 3.6f * scale, 4.2f * scale, 7.2f * scale)
+        drawQuad(
+            shapes,
+            cx - 4.6f * scale, cy - 3.6f * scale,
+            cx + 1.0f * scale, cy - 8.2f * scale,
+            cx + 1.0f * scale, cy + 8.2f * scale,
+            cx - 4.6f * scale, cy + 3.6f * scale,
+        )
+        if (!muted) {
+            drawArcStroke(shapes, cx + 1.6f * scale, cy, 3.2f * scale, 5.0f * scale, startDeg = 48f, endDeg = -48f, segments = 8)
+            drawArcStroke(shapes, cx + 1.6f * scale, cy, 6.8f * scale, 8.6f * scale, startDeg = 52f, endDeg = -52f, segments = 10)
+        } else {
+            shapes.color = GameUiPalette.ACCENT_DANGER
+            drawThickLine(shapes, cx + 3.6f * scale, cy - 4.2f * scale, cx + 9.6f * scale, cy + 4.2f * scale, 2.3f * scale)
+            drawThickLine(shapes, cx + 3.6f * scale, cy + 4.2f * scale, cx + 9.6f * scale, cy - 4.2f * scale, 2.3f * scale)
+        }
+    }
+
+    fun drawMusicNoteIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        muted: Boolean,
+        scale: Float = 1f,
+    ) {
+        shapes.color = color
+        shapes.circle(cx - 5.2f * scale, cy - 5.2f * scale, 3.0f * scale, 12)
+        shapes.circle(cx + 4.4f * scale, cy - 3.8f * scale, 3.0f * scale, 12)
+        shapes.rect(cx - 3.2f * scale, cy - 5.2f * scale, 2.2f * scale, 12.2f * scale)
+        shapes.rect(cx + 6.4f * scale, cy - 3.8f * scale, 2.2f * scale, 12.6f * scale)
+        drawQuad(
+            shapes,
+            cx - 3.2f * scale, cy + 7.0f * scale,
+            cx + 8.6f * scale, cy + 9.2f * scale,
+            cx + 8.6f * scale, cy + 6.4f * scale,
+            cx - 3.2f * scale, cy + 4.2f * scale,
+        )
+        if (muted) {
+            shapes.color = GameUiPalette.ACCENT_DANGER
+            drawThickLine(shapes, cx - 9.0f * scale, cy - 8.0f * scale, cx + 9.0f * scale, cy + 8.5f * scale, 2.5f * scale)
+        }
+    }
+
+    fun drawHapticsIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+        muted: Boolean,
+        scale: Float = 1f,
+    ) {
+        drawRoundedRectFilled(shapes, cx - 4.6f * scale, cy - 8.2f * scale, 9.2f * scale, 16.4f * scale, 2.0f * scale, color)
+        drawRoundedRectFilled(shapes, cx - 3.0f * scale, cy - 5.4f * scale, 6.0f * scale, 10.8f * scale, 1.0f * scale, bgCutout)
+        if (!muted) {
+            shapes.color = color
+            shapes.rect(cx - 7.8f * scale, cy - 5.2f * scale, 1.8f * scale, 10.4f * scale)
+            shapes.rect(cx + 6.0f * scale, cy - 5.2f * scale, 1.8f * scale, 10.4f * scale)
+            shapes.rect(cx - 10.6f * scale, cy - 2.8f * scale, 1.6f * scale, 5.6f * scale)
+            shapes.rect(cx + 9.0f * scale, cy - 2.8f * scale, 1.6f * scale, 5.6f * scale)
+        } else {
+            shapes.color = GameUiPalette.ACCENT_DANGER
+            drawThickLine(shapes, cx - 8.8f * scale, cy - 8.0f * scale, cx + 8.8f * scale, cy + 8.0f * scale, 2.5f * scale)
+        }
+    }
+
+    fun drawSettingsGearIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+        scale: Float = 1f,
+    ) {
+        shapes.color = color
+        val innerR = 6.8f * scale
+        val outerR = 11.4f * scale
+        val halfW = 2.2f * scale
+        for (i in 0 until 8) {
+            val ux = GEAR_COS[i]
+            val uy = GEAR_SIN[i]
+            val px = -uy * halfW
+            val py = ux * halfW
+            val x1 = cx + ux * innerR
+            val y1 = cy + uy * innerR
+            val x2 = cx + ux * outerR
+            val y2 = cy + uy * outerR
+            drawQuad(
+                shapes,
+                x1 - px, y1 - py,
+                x1 + px, y1 + py,
+                x2 + px * 0.82f, y2 + py * 0.82f,
+                x2 - px * 0.82f, y2 - py * 0.82f,
+            )
+        }
+        shapes.circle(cx, cy, 8.4f * scale, 22)
+        shapes.color = bgCutout
+        shapes.circle(cx, cy, 3.8f * scale, 16)
+    }
+
+    fun drawInfoIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+        scale: Float = 1f,
+    ) {
+        shapes.color = color
+        shapes.circle(cx, cy, 10.8f * scale, 22)
+        shapes.color = bgCutout
+        shapes.circle(cx, cy, 8.6f * scale, 20)
+        shapes.color = color
+        shapes.circle(cx, cy + 4.4f * scale, 1.7f * scale, 12)
+        drawRoundedRectFilled(
+            shapes,
+            cx - 1.5f * scale,
+            cy - 5.8f * scale,
+            3.0f * scale,
+            7.8f * scale,
+            1.3f * scale,
+            color,
+        )
+    }
+
+    fun drawRestartIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        scale: Float = 1f,
+    ) {
+        val rMid = 9.2f * scale
+        val halfThick = 1.9f * scale
+        shapes.color = color
+        drawArcStroke(shapes, cx, cy, rMid - halfThick, rMid + halfThick, startDeg = -20f, endDeg = -310f, segments = 20)
+        drawClockwiseArrowhead(shapes, cx, cy, rMid, angleDeg = 50f, tipLen = 6.2f * scale, backLen = 1.4f * scale, barbHalfW = 5.2f * scale)
+    }
+
+    fun drawHomeIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+        scale: Float = 1f,
+    ) {
+        shapes.color = color
+        shapes.triangle(
+            cx - 11.8f * scale, cy + 0.6f * scale,
+            cx + 11.8f * scale, cy + 0.6f * scale,
+            cx, cy + 10.8f * scale,
+        )
+        drawRoundedRectFilled(
+            shapes,
+            cx - 8.4f * scale,
+            cy - 9.8f * scale,
+            16.8f * scale,
+            11.2f * scale,
+            1.8f * scale,
+            color,
+        )
+        drawRoundedRectFilled(
+            shapes,
+            cx - 2.8f * scale,
+            cy - 10.0f * scale,
+            5.6f * scale,
+            6.8f * scale,
+            1.2f * scale,
+            bgCutout,
+        )
+    }
+
+    private fun drawArcStroke(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        rIn: Float,
+        rOut: Float,
+        startDeg: Float,
+        endDeg: Float,
+        segments: Int,
+    ) {
+        val step = (endDeg - startDeg) / segments
+        val startRad = startDeg * DEG_TO_RAD
+        var prevCos = cos(startRad)
+        var prevSin = sin(startRad)
+        for (i in 1..segments) {
+            val nextRad = (startDeg + step * i) * DEG_TO_RAD
+            val nextCos = cos(nextRad)
+            val nextSin = sin(nextRad)
+            drawQuad(
+                shapes,
+                cx + prevCos * rIn, cy + prevSin * rIn,
+                cx + prevCos * rOut, cy + prevSin * rOut,
+                cx + nextCos * rOut, cy + nextSin * rOut,
+                cx + nextCos * rIn, cy + nextSin * rIn,
+            )
+            prevCos = nextCos
+            prevSin = nextSin
+        }
+    }
+
+    private fun drawClockwiseArrowhead(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        rMid: Float,
+        angleDeg: Float,
+        tipLen: Float,
+        backLen: Float,
+        barbHalfW: Float,
+    ) {
+        val rad = angleDeg * DEG_TO_RAD
+        val ux = cos(rad)
+        val uy = sin(rad)
+        val tx = uy
+        val ty = -ux
+        val ax = cx + ux * rMid
+        val ay = cy + uy * rMid
+        shapes.triangle(
+            ax + tx * tipLen, ay + ty * tipLen,
+            ax - tx * backLen + ux * barbHalfW, ay - ty * backLen + uy * barbHalfW,
+            ax - tx * backLen - ux * barbHalfW, ay - ty * backLen - uy * barbHalfW,
+        )
+    }
+
+    private fun drawThickLine(shapes: ShapeRenderer, x1: Float, y1: Float, x2: Float, y2: Float, thickness: Float) {
+        val dx = x2 - x1
+        val dy = y2 - y1
+        val len = sqrt(dx * dx + dy * dy)
+        if (len < 1e-4f) return
+        val nx = -dy / len * (thickness * 0.5f)
+        val ny = dx / len * (thickness * 0.5f)
+        drawQuad(
+            shapes,
+            x1 - nx, y1 - ny,
+            x1 + nx, y1 + ny,
+            x2 + nx, y2 + ny,
+            x2 - nx, y2 - ny,
+        )
+    }
+
+    private fun drawQuad(
+        shapes: ShapeRenderer,
+        x1: Float, y1: Float,
+        x2: Float, y2: Float,
+        x3: Float, y3: Float,
+        x4: Float, y4: Float,
+    ) {
+        shapes.triangle(x1, y1, x2, y2, x3, y3)
+        shapes.triangle(x1, y1, x3, y3, x4, y4)
     }
 
     fun drawChevronRightIcon(shapes: ShapeRenderer, centerX: Float, centerY: Float, color: Color) {
@@ -766,6 +1042,15 @@ class UiOverlayRenderer(
             GameUiPalette.BORDER_SUBTLE,
             1.5f,
         )
+        val settingsPairLeft = iconLabelStartX(font, "SETTINGS", uiLayout.titleSettingsRect, UiTypography.TITLE_SECONDARY_BUTTON, 20f, 8f)
+        GameUiPrimitives.drawSettingsGearIcon(
+            shapes,
+            settingsPairLeft + 10f,
+            uiLayout.titleSettingsRect.y + uiLayout.titleSettingsRect.h * 0.5f,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            0.84f,
+        )
         GameUiPrimitives.drawRoundedRectBordered(
             shapes,
             uiLayout.titleAboutRect,
@@ -773,6 +1058,15 @@ class UiOverlayRenderer(
             GameUiPalette.SURFACE_ELEVATED,
             GameUiPalette.BORDER_SUBTLE,
             1.5f,
+        )
+        val aboutPairLeft = iconLabelStartX(font, "ABOUT", uiLayout.titleAboutRect, UiTypography.TITLE_SECONDARY_BUTTON, 20f, 8f)
+        GameUiPrimitives.drawInfoIcon(
+            shapes,
+            aboutPairLeft + 10f,
+            uiLayout.titleAboutRect.y + uiLayout.titleAboutRect.h * 0.5f,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            0.86f,
         )
         shapes.end()
 
@@ -837,8 +1131,8 @@ class UiOverlayRenderer(
         )
 
         drawButtonText(batch, font, "PLAY", uiLayout.titlePlayRect, UiTypography.TITLE_PRIMARY_CTA, GameUiPalette.BG_CANVAS)
-        drawButtonText(batch, font, "SETTINGS", uiLayout.titleSettingsRect, UiTypography.TITLE_SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
-        drawButtonText(batch, font, "ABOUT", uiLayout.titleAboutRect, UiTypography.TITLE_SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        drawLeftText(batch, font, "SETTINGS", settingsPairLeft + 28f, uiLayout.titleSettingsRect.y + uiLayout.titleSettingsRect.h * 0.5f, UiTypography.TITLE_SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        drawLeftText(batch, font, "ABOUT", aboutPairLeft + 28f, uiLayout.titleAboutRect.y + uiLayout.titleAboutRect.h * 0.5f, UiTypography.TITLE_SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -1021,11 +1315,37 @@ class UiOverlayRenderer(
         GameUiPrimitives.drawRoundedRectBordered(
             shapes, uiLayout.pauseRestartRect, 12f, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 1.5f
         )
+        val restartLeft = iconLabelStartX(font, "RESTART", uiLayout.pauseRestartRect, UiTypography.MODAL_SECONDARY_BUTTON, 20f, 10f)
+        GameUiPrimitives.drawRestartIcon(
+            shapes,
+            restartLeft + 10f,
+            uiLayout.pauseRestartRect.y + uiLayout.pauseRestartRect.h * 0.5f,
+            GameUiPalette.TEXT_PRIMARY,
+            0.88f,
+        )
         GameUiPrimitives.drawRoundedRectBordered(
             shapes, uiLayout.pauseSettingsRect, 12f, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 1.5f
         )
+        val settingsLeft = iconLabelStartX(font, "SETTINGS", uiLayout.pauseSettingsRect, UiTypography.MODAL_SECONDARY_BUTTON, 20f, 10f)
+        GameUiPrimitives.drawSettingsGearIcon(
+            shapes,
+            settingsLeft + 10f,
+            uiLayout.pauseSettingsRect.y + uiLayout.pauseSettingsRect.h * 0.5f,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            0.86f,
+        )
         GameUiPrimitives.drawRoundedRectBordered(
             shapes, uiLayout.pauseMainMenuRect, 12f, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 1.5f
+        )
+        val mainMenuLeft = iconLabelStartX(font, "MAIN MENU", uiLayout.pauseMainMenuRect, UiTypography.MODAL_SECONDARY_BUTTON, 20f, 10f)
+        GameUiPrimitives.drawHomeIcon(
+            shapes,
+            mainMenuLeft + 10f,
+            uiLayout.pauseMainMenuRect.y + uiLayout.pauseMainMenuRect.h * 0.5f,
+            GameUiPalette.TEXT_SECONDARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            0.86f,
         )
         shapes.end()
 
@@ -1044,9 +1364,9 @@ class UiOverlayRenderer(
             GameUiPalette.TEXT_SECONDARY,
         )
         drawButtonText(batch, font, "RESUME", uiLayout.pauseResumeRect, UiTypography.MODAL_PRIMARY_CTA, GameUiPalette.BG_CANVAS)
-        drawButtonText(batch, font, "RESTART", uiLayout.pauseRestartRect, UiTypography.MODAL_SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
-        drawButtonText(batch, font, "SETTINGS", uiLayout.pauseSettingsRect, UiTypography.MODAL_SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
-        drawButtonText(batch, font, "MAIN MENU", uiLayout.pauseMainMenuRect, UiTypography.MODAL_SECONDARY_BUTTON, GameUiPalette.TEXT_SECONDARY)
+        drawLeftText(batch, font, "RESTART", restartLeft + 30f, uiLayout.pauseRestartRect.y + uiLayout.pauseRestartRect.h * 0.5f, UiTypography.MODAL_SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        drawLeftText(batch, font, "SETTINGS", settingsLeft + 30f, uiLayout.pauseSettingsRect.y + uiLayout.pauseSettingsRect.h * 0.5f, UiTypography.MODAL_SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        drawLeftText(batch, font, "MAIN MENU", mainMenuLeft + 30f, uiLayout.pauseMainMenuRect.y + uiLayout.pauseMainMenuRect.h * 0.5f, UiTypography.MODAL_SECONDARY_BUTTON, GameUiPalette.TEXT_SECONDARY)
         batch.end()
     }
 
@@ -1089,6 +1409,15 @@ class UiOverlayRenderer(
         GameUiPrimitives.drawButtonFilled(shapes, uiLayout.gameOverPlayAgainRect, GameUiPalette.ACCENT_PRIMARY, 12f)
         GameUiPrimitives.drawRoundedRectBordered(
             shapes, uiLayout.gameOverMainMenuRect, 12f, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 1.5f
+        )
+        val mainMenuLeft = iconLabelStartX(font, "MAIN MENU", uiLayout.gameOverMainMenuRect, UiTypography.MODAL_SECONDARY_BUTTON, 20f, 10f)
+        GameUiPrimitives.drawHomeIcon(
+            shapes,
+            mainMenuLeft + 10f,
+            uiLayout.gameOverMainMenuRect.y + uiLayout.gameOverMainMenuRect.h * 0.5f,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            0.86f,
         )
         shapes.end()
 
@@ -1149,7 +1478,7 @@ class UiOverlayRenderer(
         )
 
         drawButtonText(batch, font, "PLAY AGAIN", uiLayout.gameOverPlayAgainRect, UiTypography.MODAL_PRIMARY_CTA, GameUiPalette.BG_CANVAS)
-        drawButtonText(batch, font, "MAIN MENU", uiLayout.gameOverMainMenuRect, UiTypography.MODAL_SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        drawLeftText(batch, font, "MAIN MENU", mainMenuLeft + 30f, uiLayout.gameOverMainMenuRect.y + uiLayout.gameOverMainMenuRect.h * 0.5f, UiTypography.MODAL_SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -1206,23 +1535,54 @@ class UiOverlayRenderer(
         drawSettingsCardWithDividers(shapes, uiLayout.settingsGameplayCard, rowCount = 3)
         drawSettingsCardWithDividers(shapes, uiLayout.settingsSupportCard, rowCount = 2)
 
-        // Audio & Feedback switches.
+        // Audio & Feedback leading icons (on/off + muted slash) and switches.
+        val soundRow = uiLayout.settingsSoundRow
+        val soundCy = soundRow.y + soundRow.h * 0.5f
+        GameUiPrimitives.drawSpeakerIcon(
+            shapes,
+            soundRow.x + UiLayoutState.SETTINGS_ICON_CENTER_OFFSET_X,
+            soundCy,
+            if (settings.soundEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            muted = !settings.soundEnabled,
+            scale = 0.96f,
+        )
         GameUiPrimitives.drawSwitchControl(
             shapes,
-            uiLayout.settingsSoundRow.x + uiLayout.settingsSoundRow.w - 16f,
-            uiLayout.settingsSoundRow.y + uiLayout.settingsSoundRow.h * 0.5f,
+            soundRow.x + soundRow.w - 16f,
+            soundCy,
             settings.soundEnabled,
         )
-        GameUiPrimitives.drawSwitchControl(
+        val musicRow = uiLayout.settingsMusicRow
+        val musicCy = musicRow.y + musicRow.h * 0.5f
+        GameUiPrimitives.drawMusicNoteIcon(
             shapes,
-            uiLayout.settingsMusicRow.x + uiLayout.settingsMusicRow.w - 16f,
-            uiLayout.settingsMusicRow.y + uiLayout.settingsMusicRow.h * 0.5f,
-            settings.musicEnabled,
+            musicRow.x + UiLayoutState.SETTINGS_ICON_CENTER_OFFSET_X,
+            musicCy,
+            if (settings.musicEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            muted = !settings.musicEnabled,
+            scale = 0.96f,
         )
         GameUiPrimitives.drawSwitchControl(
             shapes,
-            uiLayout.settingsHapticsRow.x + uiLayout.settingsHapticsRow.w - 16f,
-            uiLayout.settingsHapticsRow.y + uiLayout.settingsHapticsRow.h * 0.5f,
+            musicRow.x + musicRow.w - 16f,
+            musicCy,
+            settings.musicEnabled,
+        )
+        val hapticsRow = uiLayout.settingsHapticsRow
+        val hapticsCy = hapticsRow.y + hapticsRow.h * 0.5f
+        GameUiPrimitives.drawHapticsIcon(
+            shapes,
+            hapticsRow.x + UiLayoutState.SETTINGS_ICON_CENTER_OFFSET_X,
+            hapticsCy,
+            if (settings.hapticsEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            GameUiPalette.SURFACE_CARD,
+            muted = !settings.hapticsEnabled,
+            scale = 0.96f,
+        )
+        GameUiPrimitives.drawSwitchControl(
+            shapes,
+            hapticsRow.x + hapticsRow.w - 16f,
+            hapticsCy,
             settings.hapticsEnabled,
         )
 
@@ -1323,6 +1683,14 @@ class UiOverlayRenderer(
             GameUiPalette.BORDER_SUBTLE,
             1.5f,
         )
+        val settingsBackLeft = iconLabelStartX(font, "BACK", uiLayout.settingsBottomBackRect, UiTypography.SUBSCREEN_BACK_BUTTON, 18f, 8f)
+        GameUiPrimitives.drawBackArrowIcon(
+            shapes,
+            settingsBackLeft + 9f,
+            uiLayout.settingsBottomBackRect.y + uiLayout.settingsBottomBackRect.h * 0.5f,
+            GameUiPalette.TEXT_PRIMARY,
+            0.85f,
+        )
         shapes.end()
 
         batch.begin()
@@ -1342,9 +1710,9 @@ class UiOverlayRenderer(
         drawSectionHeader(batch, font, "GAMEPLAY", uiLayout.settingsGameplayCard.x + 4f, uiLayout.settingsGameplayHeaderY)
         drawSectionHeader(batch, font, "SUPPORT", uiLayout.settingsSupportCard.x + 4f, uiLayout.settingsSupportHeaderY)
 
-        drawSettingRowText(batch, font, uiLayout.settingsSoundRow, "Sound Effects", "Arcade SFX")
-        drawSettingRowText(batch, font, uiLayout.settingsMusicRow, "Arcade Music", "Looping synthwave soundtrack")
-        drawSettingRowText(batch, font, uiLayout.settingsHapticsRow, "Haptic Feedback", "Tactile eat & crash")
+        drawSettingRowText(batch, font, uiLayout.settingsSoundRow, "Sound Effects", "Arcade SFX", UiLayoutState.SETTINGS_ICON_TEXT_OFFSET_X)
+        drawSettingRowText(batch, font, uiLayout.settingsMusicRow, "Arcade Music", "Looping synthwave soundtrack", UiLayoutState.SETTINGS_ICON_TEXT_OFFSET_X)
+        drawSettingRowText(batch, font, uiLayout.settingsHapticsRow, "Haptic Feedback", "Tactile eat & crash", UiLayoutState.SETTINGS_ICON_TEXT_OFFSET_X)
 
         drawSettingRowText(batch, font, snakeRow, "Snake Style", settings.snakeStyle.subtitle)
         drawCenteredText(
@@ -1442,7 +1810,7 @@ class UiOverlayRenderer(
         drawSettingRowText(batch, font, rateRow, "Rate Us", rateAppSubtitle)
         drawSettingRowText(batch, font, aboutRow, "About Simple Snake", "Version $appVersionName ($appVersionCode)")
 
-        drawButtonText(batch, font, "BACK", uiLayout.settingsBottomBackRect, UiTypography.SUBSCREEN_BACK_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        drawLeftText(batch, font, "BACK", settingsBackLeft + 26f, uiLayout.settingsBottomBackRect.y + uiLayout.settingsBottomBackRect.h * 0.5f, UiTypography.SUBSCREEN_BACK_BUTTON, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -1556,6 +1924,14 @@ class UiOverlayRenderer(
             GameUiPalette.BORDER_SUBTLE,
             1.5f,
         )
+        val aboutBackLeft = iconLabelStartX(font, "BACK", uiLayout.aboutBottomBackRect, UiTypography.SUBSCREEN_BACK_BUTTON, 18f, 8f)
+        GameUiPrimitives.drawBackArrowIcon(
+            shapes,
+            aboutBackLeft + 9f,
+            uiLayout.aboutBottomBackRect.y + uiLayout.aboutBottomBackRect.h * 0.5f,
+            GameUiPalette.TEXT_PRIMARY,
+            0.85f,
+        )
         shapes.end()
 
         batch.begin()
@@ -1581,7 +1957,7 @@ class UiOverlayRenderer(
         drawSettingRowText(batch, font, row1, "Controls", "Swipe anywhere or bottom D-pad in Settings")
         drawSettingRowText(batch, font, row2, "Arcade Loop", "60 FPS smooth neon snake - Zero tracking")
 
-        drawButtonText(batch, font, "BACK", uiLayout.aboutBottomBackRect, UiTypography.SUBSCREEN_BACK_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        drawLeftText(batch, font, "BACK", aboutBackLeft + 26f, uiLayout.aboutBottomBackRect.y + uiLayout.aboutBottomBackRect.h * 0.5f, UiTypography.SUBSCREEN_BACK_BUTTON, GameUiPalette.TEXT_PRIMARY)
 
         val logo = sprites?.happyPuppyLogo
         if (logo != null) {
@@ -1631,15 +2007,30 @@ class UiOverlayRenderer(
         row: HitRect,
         title: String,
         subtitle: String,
+        leftPadding: Float = 16f,
     ) {
         val centerY = row.y + row.h * 0.5f
         val verticalOffset = UiTypography.settingRowLineOffset(row.h)
         drawLeftText(
-            batch, font, title, row.x + 16f, centerY + verticalOffset, UiTypography.SETTINGS_ROW_TITLE, GameUiPalette.TEXT_PRIMARY
+            batch, font, title, row.x + leftPadding, centerY + verticalOffset, UiTypography.SETTINGS_ROW_TITLE, GameUiPalette.TEXT_PRIMARY
         )
         drawLeftText(
-            batch, font, subtitle, row.x + 16f, centerY - verticalOffset, UiTypography.SETTINGS_ROW_SUBTITLE, GameUiPalette.TEXT_SECONDARY
+            batch, font, subtitle, row.x + leftPadding, centerY - verticalOffset, UiTypography.SETTINGS_ROW_SUBTITLE, GameUiPalette.TEXT_SECONDARY
         )
+    }
+
+    private fun iconLabelStartX(
+        font: BitmapFont,
+        label: String,
+        rect: HitRect,
+        scale: Float,
+        iconW: Float,
+        gap: Float,
+    ): Float {
+        font.data.setScale(scale * fontScaleFactor)
+        glyphLayout.setText(font, label)
+        val groupW = iconW + gap + glyphLayout.width
+        return rect.x + (rect.w - groupW) * 0.5f
     }
 
     private fun drawButtonText(

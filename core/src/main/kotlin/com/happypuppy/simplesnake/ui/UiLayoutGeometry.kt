@@ -436,6 +436,8 @@ internal class UiLayoutState {
         const val SETTINGS_MAX_W = 640f
         const val MIN_TOUCH_TARGET = 48f
         const val HAPPY_PUPPY_LOGO_ASPECT = 1.5f
+        const val SETTINGS_ICON_CENTER_OFFSET_X = 28f
+        const val SETTINGS_ICON_TEXT_OFFSET_X = 50f
     }
 }
 

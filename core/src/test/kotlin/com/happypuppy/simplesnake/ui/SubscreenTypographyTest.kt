@@ -216,7 +216,8 @@ class SubscreenTypographyTest {
             for ((row, texts, trailingLeft) in rows) {
                 assertTrue("$tag row height >= 48u (${row.h})", row.h >= UiLayoutState.MIN_TOUCH_TARGET)
                 val (title, subtitle) = texts
-                val textLeft = row.x + 16f
+                val isAudioIconRow = row === l.settingsSoundRow || row === l.settingsMusicRow || row === l.settingsHapticsRow
+                val textLeft = row.x + if (isAudioIconRow) UiLayoutState.SETTINGS_ICON_TEXT_OFFSET_X else 16f
                 val titleRight = textLeft + textWidth(title, UiTypography.SETTINGS_ROW_TITLE)
                 val subtitleRight = textLeft + textWidth(subtitle, UiTypography.SETTINGS_ROW_SUBTITLE)
                 assertTrue("$tag '$title' ($titleRight) clears trailing control ($trailingLeft)", titleRight <= trailingLeft - 8f)
