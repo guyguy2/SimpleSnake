@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
+import com.badlogic.gdx.graphics.glutils.HdpiUtils
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.utils.Disposable
 import com.happypuppy.simplesnake.core.ControlMode
@@ -73,6 +74,7 @@ object GameUiPalette {
 
     val SUCCESS_TINT: Color = Color.valueOf("0F2A2B")
     val PRIMARY_TINT: Color = Color.valueOf("0D2638")
+    val SCRIM_CYBER_BACKDROP: Color = Color(0.043f, 0.063f, 0.125f, 0.62f)
 }
 
 data class HitRect(
@@ -660,7 +662,24 @@ class UiOverlayRenderer(
     private var lastWorldH: Float = -1f
     private var lastSafeTop: Float = -1f
     private var lastSafeBottom: Float = -1f
+    private var lastSafeLeft: Float = -1f
+    private var lastSafeRight: Float = -1f
+    private var lastMinTouchTarget: Float = -1f
     private var configuredFont: BitmapFont? = null
+
+    private var settingsScrollY: Float = 0f
+
+    // Cached HUD strings to eliminate per-frame allocations during 60-120 Hz gameplay.
+    private var cachedScoreInt: Int = Int.MIN_VALUE
+    private var cachedScoreText: String = "0"
+    private var cachedLenInt: Int = Int.MIN_VALUE
+    private var cachedLenText: String = "LEN 4"
+    private var cachedBestInt: Int = Int.MIN_VALUE
+    private var cachedBestText: String = "0"
+    private var cachedSpeedInt: Int = Int.MIN_VALUE
+    private var cachedSpeedText: String = "LVL 1"
+    private var cachedBonusPointsInt: Int = Int.MIN_VALUE
+    private var cachedBonusPointsText: String = "+0"
 
     fun render(
         batch: SpriteBatch,
@@ -677,9 +696,12 @@ class UiOverlayRenderer(
         isNewBest: Boolean,
         appVersionName: String,
         appVersionCode: Int,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
+        minTouchTarget: Float = UiLayoutState.MIN_TOUCH_TARGET,
     ) {
         ensureFontTabularDigits(font)
-        ensureLayout(worldW, worldH, safeTop, safeBottom)
+        ensureLayout(worldW, worldH, safeTop, safeBottom, safeLeft, safeRight, minTouchTarget)
 
         when (route) {
             ScreenRoute.TITLE -> renderTitle(batch, shapes, font, settings)
@@ -705,7 +727,21 @@ class UiOverlayRenderer(
         route: ScreenRoute,
         sim: SnakeSimulation,
     ): UiAction? {
-        return routeTouchDown(uiLayout, worldX, worldY, route, sim.phase)
+        return routeTouchDown(uiLayout, worldX, worldY, route, sim.phase, settingsScrollY)
+    }
+
+    fun canScrollSettings(): Boolean = uiLayout.settingsMaxScroll > 0f
+
+    fun scrollSettingsBy(deltaWorldY: Float) {
+        if (uiLayout.settingsMaxScroll <= 0f) {
+            settingsScrollY = 0f
+            return
+        }
+        settingsScrollY = (settingsScrollY + deltaWorldY).coerceIn(0f, uiLayout.settingsMaxScroll)
+    }
+
+    fun resetSettingsScroll() {
+        settingsScrollY = 0f
     }
 
     override fun dispose() = Unit
@@ -897,19 +933,34 @@ class UiOverlayRenderer(
         }
     }
 
-    private fun ensureLayout(worldW: Float, worldH: Float, safeTop: Float, safeBottom: Float) {
+    private fun ensureLayout(
+        worldW: Float,
+        worldH: Float,
+        safeTop: Float,
+        safeBottom: Float,
+        safeLeft: Float,
+        safeRight: Float,
+        minTouchTarget: Float,
+    ) {
         if (!hasComputedLayout ||
             worldW != lastWorldW ||
             worldH != lastWorldH ||
             safeTop != lastSafeTop ||
-            safeBottom != lastSafeBottom
+            safeBottom != lastSafeBottom ||
+            safeLeft != lastSafeLeft ||
+            safeRight != lastSafeRight ||
+            minTouchTarget != lastMinTouchTarget
         ) {
-            uiLayout.recompute(worldW, worldH, safeTop, safeBottom)
+            uiLayout.recompute(worldW, worldH, safeTop, safeBottom, safeLeft, safeRight, minTouchTarget)
+            settingsScrollY = settingsScrollY.coerceIn(0f, uiLayout.settingsMaxScroll)
             hasComputedLayout = true
             lastWorldW = worldW
             lastWorldH = worldH
             lastSafeTop = safeTop
             lastSafeBottom = safeBottom
+            lastSafeLeft = safeLeft
+            lastSafeRight = safeRight
+            lastMinTouchTarget = minTouchTarget
         }
     }
 
@@ -921,7 +972,7 @@ class UiOverlayRenderer(
     ) {
         val worldW = uiLayout.worldW
         val worldH = uiLayout.worldH
-        val cx = worldW * 0.5f
+        val cx = uiLayout.titleCenterX
         val cy = uiLayout.titleCenterY
         val summary = uiLayout.titleSummaryCard
         val diffRect = uiLayout.titleDifficultyRect
@@ -942,7 +993,7 @@ class UiOverlayRenderer(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = if (bgTex != null) {
-            Color(0.043f, 0.063f, 0.125f, 0.62f)
+            GameUiPalette.SCRIM_CYBER_BACKDROP
         } else {
             GameUiPalette.BG_CANVAS
         }
@@ -1212,15 +1263,32 @@ class UiOverlayRenderer(
             }
         }
 
-        // Pause button (>= 48x48).
-        GameUiPrimitives.drawRoundedRectBordered(
-            shapes,
-            pauseBtn,
-            12f,
-            GameUiPalette.SURFACE_ELEVATED,
-            GameUiPalette.BORDER_SUBTLE,
-            1.5f,
-        )
+        // Pause button (>= 48dp hit rect; visual chrome capped at 60u for clean HUD framing).
+        val pauseVisualSize = pauseBtn.w.coerceAtMost(60f)
+        val pauseInset = (pauseBtn.w - pauseVisualSize) * 0.5f
+        if (pauseInset > 0.5f) {
+            val vx = pauseBtn.x + pauseInset
+            val vy = pauseBtn.y + (pauseBtn.h - pauseVisualSize) * 0.5f
+            GameUiPrimitives.drawRoundedRectFilled(shapes, vx, vy, pauseVisualSize, pauseVisualSize, 12f, GameUiPalette.BORDER_SUBTLE)
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes,
+                vx + 1.5f,
+                vy + 1.5f,
+                pauseVisualSize - 3f,
+                pauseVisualSize - 3f,
+                10.5f,
+                GameUiPalette.SURFACE_ELEVATED,
+            )
+        } else {
+            GameUiPrimitives.drawRoundedRectBordered(
+                shapes,
+                pauseBtn,
+                12f,
+                GameUiPalette.SURFACE_ELEVATED,
+                GameUiPalette.BORDER_SUBTLE,
+                1.5f,
+            )
+        }
         GameUiPrimitives.drawPauseBarsIcon(
             shapes,
             pauseBtn.x + pauseBtn.w * 0.5f,
@@ -1229,24 +1297,44 @@ class UiOverlayRenderer(
         )
         shapes.end()
 
-        val bestScore = maxOf(sim.highScore, settings.highScore, sim.score)
+        val scoreNow = sim.score
+        if (scoreNow != cachedScoreInt) {
+            cachedScoreInt = scoreNow
+            cachedScoreText = scoreNow.toString()
+        }
+        val lenNow = sim.segments.size
+        if (lenNow != cachedLenInt) {
+            cachedLenInt = lenNow
+            cachedLenText = "LEN $lenNow"
+        }
+        val bestScore = maxOf(sim.highScore, settings.highScore, scoreNow)
+        if (bestScore != cachedBestInt) {
+            cachedBestInt = bestScore
+            cachedBestText = bestScore.toString()
+        }
+        val speedNow = sim.speedLevel
+        if (speedNow != cachedSpeedInt) {
+            cachedSpeedInt = speedNow
+            cachedSpeedText = "LVL $speedNow"
+        }
+        val wallBadgeLabel = if (sim.wallMode == WallMode.SOLID) "SOLID" else "WRAP"
 
         batch.begin()
         val topRowY = hud.y + UiLayoutState.HUD_TOP_ROW_OFFSET_Y
         val bottomRowY = hud.y + UiLayoutState.HUD_BOTTOM_ROW_OFFSET_Y
         drawLeftText(
-            batch, font, "SCORE", 14f, topRowY, UiTypography.HUD_LABEL, GameUiPalette.TEXT_SECONDARY
+            batch, font, "SCORE", uiLayout.hudLeftContentX, topRowY, UiTypography.HUD_LABEL, GameUiPalette.TEXT_SECONDARY
         )
         drawLeftText(
-            batch, font, "${sim.score}", UiLayoutState.HUD_SCORE_VALUE_X, topRowY, UiTypography.HUD_SCORE_VALUE, GameUiPalette.TEXT_PRIMARY
+            batch, font, cachedScoreText, uiLayout.hudScoreValueX, topRowY, UiTypography.HUD_SCORE_VALUE, GameUiPalette.TEXT_PRIMARY
         )
         drawLeftText(
-            batch, font, "LEN ${sim.segments.size}", 14f, bottomRowY, UiTypography.HUD_LENGTH_VALUE, GameUiPalette.ACCENT_PRIMARY
+            batch, font, cachedLenText, uiLayout.hudLeftContentX, bottomRowY, UiTypography.HUD_LENGTH_VALUE, GameUiPalette.ACCENT_PRIMARY
         )
         drawCenteredText(
             batch,
             font,
-            sim.wallMode.displayName.uppercase(),
+            wallBadgeLabel,
             wallBadge.x + wallBadge.w * 0.5f,
             wallBadge.y + wallBadge.h * 0.5f,
             UiTypography.HUD_WALL_BADGE,
@@ -1254,13 +1342,17 @@ class UiOverlayRenderer(
         )
 
         if (bonus != null) {
+            if (bonus.points != cachedBonusPointsInt) {
+                cachedBonusPointsInt = bonus.points
+                cachedBonusPointsText = "+${bonus.points}"
+            }
             drawLeftText(
                 batch, font, "BONUS", bonusBar.x, hud.y + 50f, UiTypography.HUD_BONUS_LABEL, GameUiPalette.ACCENT_WARN
             )
             drawRightText(
                 batch,
                 font,
-                "+${bonus.points}",
+                cachedBonusPointsText,
                 bonusBar.x + bonusBar.w,
                 hud.y + 50f,
                 UiTypography.HUD_BONUS_POINTS,
@@ -1273,7 +1365,7 @@ class UiOverlayRenderer(
             drawRightText(
                 batch,
                 font,
-                "$bestScore",
+                cachedBestText,
                 bonusBar.x + bonusBar.w,
                 topRowY,
                 UiTypography.HUD_BEST_VALUE,
@@ -1285,7 +1377,7 @@ class UiOverlayRenderer(
             drawRightText(
                 batch,
                 font,
-                "LVL ${sim.speedLevel}",
+                cachedSpeedText,
                 bonusBar.x + bonusBar.w,
                 bottomRowY,
                 UiTypography.HUD_SPEED_VALUE,
@@ -1508,26 +1600,27 @@ class UiOverlayRenderer(
             batch.end()
         }
 
+        val scrollOffset = if (uiLayout.settingsMaxScroll > 0f) settingsScrollY else 0f
+        val useScrollClip = uiLayout.settingsMaxScroll > 0f
+
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = if (bgTex != null) {
-            Color(0.043f, 0.063f, 0.125f, 0.62f)
+            GameUiPalette.SCRIM_CYBER_BACKDROP
         } else {
             GameUiPalette.BG_CANVAS
         }
         shapes.rect(0f, 0f, worldW, worldH)
+        shapes.end()
 
-        // Flat Top AppBar.
-        shapes.color = GameUiPalette.SURFACE_HUD
-        shapes.rect(0f, topBar.y, worldW, topBar.h + uiLayout.safeTop)
-        shapes.color = GameUiPalette.BORDER_SUBTLE
-        shapes.rect(0f, topBar.y, worldW, 1.5f)
-        GameUiPrimitives.drawBackArrowIcon(
-            shapes,
-            backBtn.x + backBtn.w * 0.5f,
-            backBtn.y + backBtn.h * 0.5f,
-            GameUiPalette.TEXT_PRIMARY,
-        )
+        if (useScrollClip) {
+            enableSettingsScrollScissor(worldW, worldH)
+            shapes.transformMatrix.setToTranslation(0f, scrollOffset, 0f)
+            shapes.updateMatrices()
+        }
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
 
         // Option A Grouped Cards.
         drawSettingsCardWithDividers(shapes, uiLayout.settingsAudioCard, rowCount = 3)
@@ -1673,25 +1766,13 @@ class UiOverlayRenderer(
             aboutRow.y + aboutRow.h * 0.5f,
             GameUiPalette.TEXT_SECONDARY,
         )
-
-        // Bottom Back button.
-        GameUiPrimitives.drawRoundedRectBordered(
-            shapes,
-            uiLayout.settingsBottomBackRect,
-            12f,
-            GameUiPalette.SURFACE_ELEVATED,
-            GameUiPalette.BORDER_SUBTLE,
-            1.5f,
-        )
-        val settingsBackLeft = iconLabelStartX(font, "BACK", uiLayout.settingsBottomBackRect, UiTypography.SUBSCREEN_BACK_BUTTON, 18f, 8f)
-        GameUiPrimitives.drawBackArrowIcon(
-            shapes,
-            settingsBackLeft + 9f,
-            uiLayout.settingsBottomBackRect.y + uiLayout.settingsBottomBackRect.h * 0.5f,
-            GameUiPalette.TEXT_PRIMARY,
-            0.85f,
-        )
         shapes.end()
+
+        if (useScrollClip) {
+            shapes.transformMatrix.idt()
+            shapes.updateMatrices()
+            batch.transformMatrix.setToTranslation(0f, scrollOffset, 0f)
+        }
 
         batch.begin()
         StylePreviewPrimitives.drawSnakeHeadPreviewSprite(
@@ -1699,10 +1780,6 @@ class UiOverlayRenderer(
         )
         StylePreviewPrimitives.drawFoodPreviewSprite(
             batch, sprites, settings.foodStyle, foodPreviewCx, foodPreviewCy, 26f
-        )
-
-        drawLeftText(
-            batch, font, "SETTINGS", backBtn.x + backBtn.w + 8f, topBar.y + topBar.h * 0.5f, UiTypography.SUBSCREEN_TITLE, GameUiPalette.TEXT_PRIMARY
         )
 
         drawSectionHeader(batch, font, "AUDIO & FEEDBACK", uiLayout.settingsAudioCard.x + 4f, uiLayout.settingsAudioHeaderY)
@@ -1809,9 +1886,61 @@ class UiOverlayRenderer(
 
         drawSettingRowText(batch, font, rateRow, "Rate Us", rateAppSubtitle)
         drawSettingRowText(batch, font, aboutRow, "About Simple Snake", "Version $appVersionName ($appVersionCode)")
+        batch.end()
 
+        if (useScrollClip) {
+            batch.transformMatrix.idt()
+            Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST)
+        }
+
+        // Fixed Top AppBar & Bottom Back button rendered unclipped over scrolled cards.
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        shapes.color = GameUiPalette.SURFACE_HUD
+        shapes.rect(0f, topBar.y, worldW, topBar.h + uiLayout.safeTop)
+        shapes.color = GameUiPalette.BORDER_SUBTLE
+        shapes.rect(0f, topBar.y, worldW, 1.5f)
+        GameUiPrimitives.drawBackArrowIcon(
+            shapes,
+            backBtn.x + backBtn.w * 0.5f,
+            backBtn.y + backBtn.h * 0.5f,
+            GameUiPalette.TEXT_PRIMARY,
+        )
+        GameUiPrimitives.drawRoundedRectBordered(
+            shapes,
+            uiLayout.settingsBottomBackRect,
+            12f,
+            GameUiPalette.SURFACE_ELEVATED,
+            GameUiPalette.BORDER_SUBTLE,
+            1.5f,
+        )
+        val settingsBackLeft = iconLabelStartX(font, "BACK", uiLayout.settingsBottomBackRect, UiTypography.SUBSCREEN_BACK_BUTTON, 18f, 8f)
+        GameUiPrimitives.drawBackArrowIcon(
+            shapes,
+            settingsBackLeft + 9f,
+            uiLayout.settingsBottomBackRect.y + uiLayout.settingsBottomBackRect.h * 0.5f,
+            GameUiPalette.TEXT_PRIMARY,
+            0.85f,
+        )
+        shapes.end()
+
+        batch.begin()
+        drawLeftText(
+            batch, font, "SETTINGS", backBtn.x + backBtn.w + 8f, topBar.y + topBar.h * 0.5f, UiTypography.SUBSCREEN_TITLE, GameUiPalette.TEXT_PRIMARY
+        )
         drawLeftText(batch, font, "BACK", settingsBackLeft + 26f, uiLayout.settingsBottomBackRect.y + uiLayout.settingsBottomBackRect.h * 0.5f, UiTypography.SUBSCREEN_BACK_BUTTON, GameUiPalette.TEXT_PRIMARY)
         batch.end()
+    }
+
+    private fun enableSettingsScrollScissor(worldW: Float, worldH: Float) {
+        val screenW = Gdx.graphics?.width ?: return
+        val screenH = Gdx.graphics?.height ?: return
+        if (screenW <= 0 || screenH <= 0 || worldW <= 0f || worldH <= 0f) return
+        val sy = (uiLayout.settingsScrollBottomY / worldH * screenH).toInt().coerceIn(0, screenH)
+        val topPx = (uiLayout.settingsScrollTopY / worldH * screenH).toInt().coerceIn(sy, screenH)
+        val sh = (topPx - sy).coerceAtLeast(1)
+        Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST)
+        HdpiUtils.glScissor(0, sy, screenW, sh)
     }
 
     private fun renderAbout(
@@ -1824,7 +1953,7 @@ class UiOverlayRenderer(
     ) {
         val worldW = uiLayout.worldW
         val worldH = uiLayout.worldH
-        val cx = worldW * 0.5f
+        val cx = uiLayout.aboutCenterX
         val topBar = uiLayout.topBarRect
         val backBtn = uiLayout.subscreenBackRect
         val infoCard = uiLayout.aboutInfoCard
@@ -1845,7 +1974,7 @@ class UiOverlayRenderer(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = if (bgTex != null) {
-            Color(0.043f, 0.063f, 0.125f, 0.62f)
+            GameUiPalette.SCRIM_CYBER_BACKDROP
         } else {
             GameUiPalette.BG_CANVAS
         }
@@ -1952,10 +2081,8 @@ class UiOverlayRenderer(
             batch, font, trustText, trustTextCenterX, trustPill.y + trustPill.h * 0.5f, trustScale, GameUiPalette.ACCENT_SUCCESS
         )
 
-        val row1 = HitRect(infoCard.x, infoCard.y + infoCard.h * 0.5f, infoCard.w, infoCard.h * 0.5f)
-        val row2 = HitRect(infoCard.x, infoCard.y, infoCard.w, infoCard.h * 0.5f)
-        drawSettingRowText(batch, font, row1, "Controls", "Swipe anywhere or bottom D-pad in Settings")
-        drawSettingRowText(batch, font, row2, "Arcade Loop", "60 FPS smooth neon snake - Zero tracking")
+        drawSettingRowText(batch, font, uiLayout.aboutInfoRow1, "Controls", "Swipe anywhere or bottom D-pad in Settings")
+        drawSettingRowText(batch, font, uiLayout.aboutInfoRow2, "Arcade Loop", "60 FPS smooth neon snake - Zero tracking")
 
         drawLeftText(batch, font, "BACK", aboutBackLeft + 26f, uiLayout.aboutBottomBackRect.y + uiLayout.aboutBottomBackRect.h * 0.5f, UiTypography.SUBSCREEN_BACK_BUTTON, GameUiPalette.TEXT_PRIMARY)
 

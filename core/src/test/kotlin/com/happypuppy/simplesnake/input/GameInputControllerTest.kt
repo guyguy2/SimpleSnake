@@ -65,4 +65,47 @@ class GameInputControllerTest {
         assertFalse(controller.onTouchDown(0, 100f, 100f))
         assertTrue(dirs.isEmpty())
     }
+
+    @Test
+    fun swipeThresholdMatchesPhysical14dpOnBothAndroidPixelsAndIosLogicalMode() {
+        // Android Pixel_10 (HdpiMode.Pixels): width = 1080, backBufferWidth = 1080, density = 2.625.
+        val androidController = GameInputController(
+            onDirection = {},
+            densityProvider = { 2.625f },
+            backBufferWidthProvider = { 1080 },
+        ).apply {
+            setLayout(540f, 1201f, 38f)
+        }
+        val androidThresholdWorld = androidController.swipeThresholdWorld()
+        val androidPhysicalDp = androidThresholdWorld * (1080f / 2.625f) / 540f
+        assertEquals(14f, androidPhysicalDp, 0.1f)
+
+        // iOS iPhone 15/16 (HdpiMode.Logical): logical width = 393, backBufferWidth = 1179, density = 2.875.
+        val iosController = GameInputController(
+            onDirection = {},
+            densityProvider = { 2.875f },
+            backBufferWidthProvider = { 1179 },
+        ).apply {
+            setLayout(540f, 1171f, 47f)
+        }
+        val iosThresholdWorld = iosController.swipeThresholdWorld()
+        val iosPhysicalDp = iosThresholdWorld * (1179f / 2.875f) / 540f
+        val iosLogicalPt = iosThresholdWorld * 393f / 540f
+        assertEquals(14f, iosPhysicalDp, 0.1f)
+        assertTrue("iOS swipe threshold ($iosLogicalPt pt) must not double-scale", iosLogicalPt in 12.5f..15.5f)
+        assertTrue("iOS world threshold ($iosThresholdWorld) should match Android (~18.4u)", iosThresholdWorld < 22f)
+    }
+
+    @Test
+    fun bottomPadBoundsReusesCachedRectAcrossCalls() {
+        val controller = GameInputController(
+            onDirection = {},
+            densityProvider = { 2f },
+        ).apply {
+            setLayout(540f, 960f, 20f, bottomZoneTopY = 200f, safeLeft = 16f, safeRight = 24f)
+        }
+        val first = controller.bottomPadBounds()
+        val second = controller.bottomPadBounds()
+        assertTrue("bottomPadBounds() should reuse cached HitRect without reallocating", first === second)
+    }
 }

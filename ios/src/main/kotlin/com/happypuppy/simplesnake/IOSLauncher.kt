@@ -19,6 +19,18 @@ class IOSLauncher : IOSApplication.Delegate() {
     internal var iosApplication: IOSApplication? = null
         private set
 
+    @Volatile
+    private var cachedTopInsetPt: Float = 0f
+
+    @Volatile
+    private var cachedBottomInsetPt: Float = 0f
+
+    @Volatile
+    private var cachedLeftInsetPt: Float = 0f
+
+    @Volatile
+    private var cachedRightInsetPt: Float = 0f
+
     override fun createApplication(): IOSApplication {
         val config = IOSApplicationConfiguration().apply {
             useAccelerometer = false
@@ -29,9 +41,9 @@ class IOSLauncher : IOSApplication.Delegate() {
             // Portrait-only game (540x960 ExtendViewport); the backend defaults allow landscape.
             orientationPortrait = true
             orientationLandscape = false
-            // SimpleSnakeGdxGame.computeSafeWorldInsets() divides UIKit safe insets (points) by
-            // Gdx.graphics.height, which is in points only in Logical mode. Do not switch to Pixels
-            // without converting the insets.
+            // SimpleSnakeGdxGame.updateSafeWorldInsets() divides UIKit safe insets (points) by
+            // Gdx.graphics.width/height, which are in points only in Logical mode. Do not switch
+            // to Pixels without converting the insets.
             hdpiMode = HdpiMode.Logical
         }
         val (versionName, versionCode) = readBundleVersion()
@@ -39,7 +51,8 @@ class IOSLauncher : IOSApplication.Delegate() {
             SimpleSnakeGdxGame(
                 hapticDriver = IosHapticDriver(),
                 systemReducedMotionProvider = { readSystemReducedMotion() },
-                safeInsetsPxProvider = { readSafeAreaInsets() },
+                safeInsetsReader = { out -> readCachedSafeAreaInsets(out) },
+                onRefreshSafeInsets = { refreshSafeAreaInsets() },
                 appVersionName = versionName,
                 appVersionCode = versionCode,
                 onRateApp = { openRateApp() },
@@ -101,17 +114,30 @@ class IOSLauncher : IOSApplication.Delegate() {
     }
 
     /**
-     * Top and bottom safe-area insets in points (which equal Gdx pixels in Logical hdpi mode).
-     * libGDX's own safeInsetTop is 0 on iOS 27 because the window is full-screen with no status
-     * bar frame, so without this the HUD draws under the clock and Dynamic Island.
+     * Reads UIKit safe-area insets (top, bottom, left, right) in points on the main thread and
+     * caches them in volatile fields so the 60-120 Hz render loop never crosses the ObjC bridge.
      */
-    private fun readSafeAreaInsets(): Pair<Float, Float> {
-        return try {
-            val insets = iosApplication?.uiWindow?.safeAreaInsets ?: return 0f to 0f
-            insets.top.toFloat() to insets.bottom.toFloat()
-        } catch (_: Throwable) {
-            0f to 0f
+    internal fun refreshSafeAreaInsets() {
+        runOnMainThread {
+            try {
+                val insets = iosApplication?.uiWindow?.safeAreaInsets ?: return@runOnMainThread
+                cachedTopInsetPt = insets.top.toFloat()
+                cachedBottomInsetPt = insets.bottom.toFloat()
+                cachedLeftInsetPt = insets.left.toFloat()
+                cachedRightInsetPt = insets.right.toFloat()
+            } catch (_: Throwable) {
+                // Keep last known safe insets if UIWindow is not yet attached.
+            }
         }
+    }
+
+    private fun readCachedSafeAreaInsets(out: SafeInsets) {
+        out.set(
+            top = cachedTopInsetPt,
+            bottom = cachedBottomInsetPt,
+            left = cachedLeftInsetPt,
+            right = cachedRightInsetPt,
+        )
     }
 
     private fun readSystemReducedMotion(): Boolean {

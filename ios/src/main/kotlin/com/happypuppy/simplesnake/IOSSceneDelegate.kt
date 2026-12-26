@@ -1,5 +1,6 @@
 package com.happypuppy.simplesnake
 
+import org.robovm.apple.dispatch.DispatchQueue
 import org.robovm.apple.uikit.UIApplication
 import org.robovm.apple.uikit.UIScene
 import org.robovm.apple.uikit.UISceneConnectionOptions
@@ -34,18 +35,25 @@ class IOSSceneDelegate : UIWindowSceneDelegateAdapter() {
         connectionOptions: UISceneConnectionOptions,
     ) {
         val windowScene = scene as? UIWindowScene ?: return
-        val window = launcher()?.iosApplication?.uiWindow ?: return
+        val appLauncher = launcher() ?: return
+        val window = appLauncher.iosApplication?.uiWindow ?: return
         window.windowScene = windowScene
         setWindow(window)
         window.makeKeyAndVisible()
+        appLauncher.refreshSafeAreaInsets()
+        DispatchQueue.getMainQueue().async { appLauncher.refreshSafeAreaInsets() }
     }
 
     override fun sceneWillEnterForeground(scene: UIScene) {
-        launcher()?.willEnterForeground(UIApplication.getSharedApplication())
+        val appLauncher = launcher() ?: return
+        appLauncher.refreshSafeAreaInsets()
+        appLauncher.willEnterForeground(UIApplication.getSharedApplication())
     }
 
     override fun sceneDidBecomeActive(scene: UIScene) {
-        launcher()?.didBecomeActive(UIApplication.getSharedApplication())
+        val appLauncher = launcher() ?: return
+        appLauncher.refreshSafeAreaInsets()
+        appLauncher.didBecomeActive(UIApplication.getSharedApplication())
     }
 
     override fun sceneWillResignActive(scene: UIScene) {

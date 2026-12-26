@@ -131,7 +131,7 @@ enum class GamePhase {
 
 data class BonusFoodState(
     val position: GridPoint,
-    val remainingSec: Float,
+    var remainingSec: Float,
     val totalSec: Float,
     val points: Int,
 ) {

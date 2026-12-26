@@ -21,6 +21,9 @@ import kotlin.math.hypot
 class GameInputController(
     private val onDirection: (Direction) -> Unit,
     private val densityProvider: () -> Float = { Gdx.graphics.density },
+    private val backBufferWidthProvider: () -> Int = {
+        Gdx.graphics?.backBufferWidth?.takeIf { it > 0 } ?: Gdx.graphics?.width ?: 0
+    },
 ) {
     var controlMode: ControlMode = ControlMode.SWIPE
         set(value) {
@@ -43,20 +46,60 @@ class GameInputController(
     private var worldWidth: Float = 540f
     private var worldHeight: Float = 960f
     private var safeBottomInset: Float = 0f
+    private var safeLeftInset: Float = 0f
+    private var safeRightInset: Float = 0f
     private var bottomZoneTopY: Float = DEFAULT_BOTTOM_ZONE_HEIGHT
+    private var cachedBottomPadBounds: HitRect = HitRect(0f, 0f, 0f, 0f)
+    private var cachedDpadCenterX: Float = 270f
+    private var cachedDpadCenterY: Float = 90f
+
+    init {
+        recomputePadGeometry()
+    }
 
     fun setLayout(
         worldW: Float,
         worldH: Float,
         safeBottom: Float,
         bottomZoneTopY: Float = safeBottom + DEFAULT_BOTTOM_ZONE_HEIGHT,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
     ) {
-        worldWidth = worldW.coerceAtLeast(1f)
-        worldHeight = worldH.coerceAtLeast(1f)
-        safeBottomInset = safeBottom.coerceAtLeast(0f)
-        val minTop = safeBottomInset + DPAD_RADIUS * 2f + 16f
-        val maxTop = (worldHeight * 0.45f).coerceAtLeast(minTop)
-        this.bottomZoneTopY = bottomZoneTopY.coerceIn(minTop, maxTop)
+        val clampedW = worldW.coerceAtLeast(1f)
+        val clampedH = worldH.coerceAtLeast(1f)
+        val clampedBottom = safeBottom.coerceAtLeast(0f)
+        val clampedLeft = safeLeft.coerceAtLeast(0f)
+        val clampedRight = safeRight.coerceAtLeast(0f)
+        val minTop = clampedBottom + DPAD_RADIUS * 2f + 16f
+        val maxTop = (clampedH * 0.45f).coerceAtLeast(minTop)
+        val clampedZoneTop = bottomZoneTopY.coerceIn(minTop, maxTop)
+        if (clampedW == worldWidth &&
+            clampedH == worldHeight &&
+            clampedBottom == safeBottomInset &&
+            clampedLeft == safeLeftInset &&
+            clampedRight == safeRightInset &&
+            clampedZoneTop == this.bottomZoneTopY
+        ) {
+            return
+        }
+        worldWidth = clampedW
+        worldHeight = clampedH
+        safeBottomInset = clampedBottom
+        safeLeftInset = clampedLeft
+        safeRightInset = clampedRight
+        this.bottomZoneTopY = clampedZoneTop
+        recomputePadGeometry()
+    }
+
+    private fun recomputePadGeometry() {
+        val padX = safeLeftInset + BOTTOM_PAD_SIDE_MARGIN
+        val padY = safeBottomInset + BOTTOM_PAD_MARGIN_BOTTOM
+        val padH = (bottomZoneTopY - padY - BOTTOM_PAD_MARGIN_TOP).coerceAtLeast(DPAD_RADIUS * 2f)
+        val padW = (worldWidth - safeLeftInset - safeRightInset - BOTTOM_PAD_SIDE_MARGIN * 2f)
+            .coerceAtLeast(DPAD_RADIUS * 2f)
+        cachedBottomPadBounds = HitRect(padX, padY, padW, padH)
+        cachedDpadCenterX = padX + padW * 0.5f
+        cachedDpadCenterY = (padY + padH * 0.5f).coerceAtMost(worldHeight * 0.45f)
     }
 
     fun reset() {
@@ -70,28 +113,18 @@ class GameInputController(
 
     fun swipeThresholdWorld(): Float {
         val density = densityProvider().let { if (it.isFinite()) it else 2f }.coerceIn(0.75f, 4.5f)
-        val screenW = Gdx.graphics?.width ?: 0
-        return if (screenW > 0) {
-            val pxToWorld = worldWidth / screenW.toFloat()
+        val physicalWidthPx = backBufferWidthProvider()
+        return if (physicalWidthPx > 0) {
+            val pxToWorld = worldWidth / physicalWidthPx.toFloat()
             (density * SWIPE_THRESHOLD_DP * pxToWorld).coerceIn(MIN_WORLD_SWIPE_THRESHOLD, MAX_WORLD_SWIPE_THRESHOLD)
         } else {
             (density * SWIPE_THRESHOLD_DP).coerceIn(MIN_WORLD_SWIPE_THRESHOLD, 48f)
         }
     }
 
-    fun bottomPadBounds(): HitRect {
-        val padY = safeBottomInset + BOTTOM_PAD_MARGIN_BOTTOM
-        val padH = (bottomZoneTopY - padY - BOTTOM_PAD_MARGIN_TOP).coerceAtLeast(DPAD_RADIUS * 2f)
-        val padW = (worldWidth - BOTTOM_PAD_SIDE_MARGIN * 2f).coerceAtLeast(DPAD_RADIUS * 2f)
-        return HitRect(BOTTOM_PAD_SIDE_MARGIN, padY, padW, padH)
-    }
+    fun bottomPadBounds(): HitRect = cachedBottomPadBounds
 
-    fun dpadCenter(): Pair<Float, Float> {
-        val pad = bottomPadBounds()
-        val cx = worldWidth * 0.5f
-        val cy = (pad.y + pad.h * 0.5f).coerceAtMost(worldHeight * 0.45f)
-        return cx to cy
-    }
+    fun dpadCenter(): Pair<Float, Float> = cachedDpadCenterX to cachedDpadCenterY
 
     fun activeDirection(): Direction = activeDpadDirection
 
@@ -117,9 +150,8 @@ class GameInputController(
                     knobOffsetY = 0f
                     activeDpadDirection = Direction.NONE
                     // Also allow quick tap directly on a cardinal arm of the D-pad.
-                    val (cx, cy) = dpadCenter()
-                    val tapDx = worldX - cx
-                    val tapDy = worldY - cy
+                    val tapDx = worldX - cachedDpadCenterX
+                    val tapDy = worldY - cachedDpadCenterY
                     val dist = hypot(tapDx, tapDy)
                     if (dist >= DPAD_RADIUS * DPAD_DEADZONE && dist <= DPAD_RADIUS * 1.15f) {
                         val dir = cardinalFromDelta(tapDx, tapDy)
@@ -156,8 +188,9 @@ class GameInputController(
     fun drawOverlay(shapes: ShapeRenderer) {
         if (controlMode != ControlMode.DPAD) return
 
-        val pad = bottomPadBounds()
-        val (cx, cy) = dpadCenter()
+        val pad = cachedBottomPadBounds
+        val cx = cachedDpadCenterX
+        val cy = cachedDpadCenterY
         val isActive = activePointer != -1
         val primary = GameUiPalette.ACCENT_PRIMARY
         val hud = GameUiPalette.SURFACE_HUD
@@ -268,12 +301,29 @@ class GameInputController(
         threshold: Float,
     ) {
         val baseMag = DPAD_RADIUS * 0.68f
-        val (baseX, baseY) = when (dir) {
-            Direction.UP -> 0f to baseMag
-            Direction.DOWN -> 0f to -baseMag
-            Direction.LEFT -> -baseMag to 0f
-            Direction.RIGHT -> baseMag to 0f
-            Direction.NONE -> 0f to 0f
+        val baseX: Float
+        val baseY: Float
+        when (dir) {
+            Direction.UP -> {
+                baseX = 0f
+                baseY = baseMag
+            }
+            Direction.DOWN -> {
+                baseX = 0f
+                baseY = -baseMag
+            }
+            Direction.LEFT -> {
+                baseX = -baseMag
+                baseY = 0f
+            }
+            Direction.RIGHT -> {
+                baseX = baseMag
+                baseY = 0f
+            }
+            Direction.NONE -> {
+                baseX = 0f
+                baseY = 0f
+            }
         }
         val nudgeScale = (DPAD_RADIUS * 0.25f) / threshold.coerceAtLeast(1f)
         setClampedKnob(baseX + liveDx * nudgeScale, baseY + liveDy * nudgeScale, DPAD_RADIUS)

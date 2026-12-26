@@ -1,8 +1,10 @@
 package com.happypuppy.simplesnake.data
 
+import com.happypuppy.simplesnake.RunProgressCoordinator
 import com.happypuppy.simplesnake.core.ControlMode
 import com.happypuppy.simplesnake.core.Difficulty
 import com.happypuppy.simplesnake.core.FoodStyle
+import com.happypuppy.simplesnake.core.GridPoint
 import com.happypuppy.simplesnake.core.SnakeEngine
 import com.happypuppy.simplesnake.core.SnakeStyle
 import com.happypuppy.simplesnake.core.WallMode
@@ -10,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class GameRepositoryTest {
 
@@ -153,5 +156,84 @@ class GameRepositoryTest {
         assertEquals(SnakeStyle.CYBER, loadedAnim.snakeStyle)
         assertTrue(loadedAnim.animationsEnabled)
         assertFalse(loadedAnim.reducedMotion)
+    }
+
+    private fun eatFoods(engine: SnakeEngine, count: Int) {
+        repeat(count) {
+            val head = engine.segments.first()
+            engine.forceFoodForTesting(GridPoint(head.x, head.y - 1))
+            var rem = engine.stepIntervalSeconds() + 0.002f
+            while (rem > 0f) {
+                val dt = minOf(rem, 0.02f)
+                engine.stepFrame(dt)
+                rem -= dt
+            }
+        }
+    }
+
+    @Test
+    fun midRunPauseExitAndRestartPersistHighScoreWithoutDriftOrFalseNewBest() {
+        val store = FakePreferencesStore()
+        val repo = GameRepository(store)
+        repo.recordRunResult(score = 30, length = 6)
+
+        val engine = SnakeEngine(gridWidth = 18, gridHeight = 28, random = Random(17))
+        val coordinator = RunProgressCoordinator(repo, engine)
+
+        // Start a run from baseline 30 and reach score 60 (4 foods on Normal = 4 * 15).
+        coordinator.onRunStarted()
+        engine.startNewGame(Difficulty.NORMAL, WallMode.WRAP)
+        eatFoods(engine, 4)
+        assertEquals(60, engine.score)
+
+        // Pause -> Main Menu: must persist 60 so Title/HUD/repo stay in sync.
+        engine.pause()
+        coordinator.onExitToTitle()
+        assertEquals(60, repo.load().highScore)
+        assertEquals(60, coordinator.settings.highScore)
+        assertEquals(60, engine.highScore)
+
+        // Next run crashes at 45 (< 60): must NOT overwrite high score down or show NEW BEST.
+        coordinator.onRunStarted()
+        engine.startNewGame(Difficulty.NORMAL, WallMode.WRAP)
+        eatFoods(engine, 3)
+        assertEquals(45, engine.score)
+        coordinator.recordGameOverIfNeeded(engine.score, engine.segments.size)
+        assertEquals(60, repo.load().highScore)
+        assertEquals(60, engine.highScore)
+        assertFalse(coordinator.isNewBest)
+
+        // New run reaches 90, pauses mid-run (persisted on pause), then resumes and ends at 90:
+        // NEW BEST! badge must still be true because 90 > run baseline 60.
+        coordinator.onRunStarted()
+        engine.startNewGame(Difficulty.NORMAL, WallMode.WRAP)
+        eatFoods(engine, 6)
+        assertEquals(90, engine.score)
+        engine.pause()
+        coordinator.persistInFlightProgressIfNeeded(true)
+        assertEquals(90, repo.load().highScore)
+        assertEquals(90, coordinator.settings.highScore)
+
+        engine.resume()
+        coordinator.recordGameOverIfNeeded(engine.score, engine.segments.size)
+        assertTrue(coordinator.isNewBest)
+        assertEquals(90, repo.load().highScore)
+
+        // Another run reaches 105, pauses, and restarts: 105 is persisted before restarting,
+        // so crashing at 75 on the restarted run keeps 105 and isNewBest == false.
+        coordinator.onRunStarted()
+        engine.startNewGame(Difficulty.NORMAL, WallMode.WRAP)
+        eatFoods(engine, 7)
+        assertEquals(105, engine.score)
+        engine.pause()
+        coordinator.persistInFlightProgressIfNeeded(true)
+        coordinator.onRunStarted()
+        engine.startNewGame(Difficulty.NORMAL, WallMode.WRAP)
+        eatFoods(engine, 5)
+        assertEquals(75, engine.score)
+        coordinator.recordGameOverIfNeeded(engine.score, engine.segments.size)
+        assertEquals(105, repo.load().highScore)
+        assertEquals(105, engine.highScore)
+        assertFalse(coordinator.isNewBest)
     }
 }

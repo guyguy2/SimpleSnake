@@ -42,6 +42,7 @@ open class SnakeAudioController(
     private var bgm: Music? = null
     private var assetsLoaded: Boolean = false
     private var disposed: Boolean = false
+    private var lastDesiredMusicPlaying: Boolean? = null
 
     init {
         ensureLoaded()
@@ -128,6 +129,7 @@ open class SnakeAudioController(
         soundEnabled = settings.soundEnabled
         musicEnabled = settings.musicEnabled
         hapticsEnabled = settings.hapticsEnabled
+        lastDesiredMusicPlaying = null
         if (!soundEnabled) {
             stopAllSounds()
         }
@@ -138,10 +140,12 @@ open class SnakeAudioController(
 
     open fun syncMusic(shouldPlay: Boolean) {
         if (disposed) return
+        val desired = musicEnabled && shouldPlay
+        if (desired == lastDesiredMusicPlaying) return
         ensureLoaded()
         val music = bgm ?: return
         try {
-            if (musicEnabled && shouldPlay) {
+            if (desired) {
                 if (!music.isPlaying) {
                     music.play()
                 }
@@ -150,8 +154,9 @@ open class SnakeAudioController(
                     music.pause()
                 }
             }
+            lastDesiredMusicPlaying = desired
         } catch (_: Throwable) {
-            // Ignore audio playback errors if backend is paused or unavailable.
+            lastDesiredMusicPlaying = null
         }
     }
 
@@ -169,13 +174,25 @@ open class SnakeAudioController(
     }
 
     open fun onPause() {
+        lastDesiredMusicPlaying = null
         stopAllSounds()
         pauseMusic()
+    }
+
+    open fun onResume() {
+        lastDesiredMusicPlaying = null
+    }
+
+    internal fun setMusicForTesting(music: Music?) {
+        bgm = music
+        assetsLoaded = true
+        lastDesiredMusicPlaying = null
     }
 
     override fun dispose() {
         if (disposed) return
         disposed = true
+        lastDesiredMusicPlaying = null
         stopAllSounds()
         try {
             bgm?.stop()

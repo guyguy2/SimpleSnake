@@ -39,16 +39,20 @@ object BoardLayoutCalculator {
         dpadReserve: Float,
         gridW: Int = SnakeEngine.DEFAULT_GRID_WIDTH,
         gridH: Int = SnakeEngine.DEFAULT_GRID_HEIGHT,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
     ): BoardLayout {
         val topLimit = worldH - safeTop - TOP_HUD_HEIGHT - HUD_BOARD_GAP
         val bottomLimit = safeBottom + dpadReserve + BOTTOM_PADDING
-        val availW = (worldW - SIDE_PADDING * 2f).coerceAtLeast(120f)
+        val leftLimit = safeLeft.coerceAtLeast(0f) + SIDE_PADDING
+        val rightLimit = worldW - safeRight.coerceAtLeast(0f) - SIDE_PADDING
+        val availW = (rightLimit - leftLimit).coerceAtLeast(120f)
         val availH = (topLimit - bottomLimit).coerceAtLeast(180f)
 
         val cellSize = min(availW / gridW.toFloat(), availH / gridH.toFloat())
         val boardWidth = cellSize * gridW
         val boardHeight = cellSize * gridH
-        val originX = (worldW - boardWidth) * 0.5f
+        val originX = leftLimit + (availW - boardWidth) * 0.5f
         val originY = bottomLimit + (availH - boardHeight) * 0.5f
 
         return BoardLayout(

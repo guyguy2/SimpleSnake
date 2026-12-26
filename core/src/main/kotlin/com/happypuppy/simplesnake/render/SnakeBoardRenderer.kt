@@ -43,6 +43,10 @@ class SnakeBoardRenderer(
     private var impactFlashAlpha: Float = 0f
     private val impactFlashColor = Color(1f, 0.44f, 0.52f, 0f)
     private var eatRippleProgress: Float = -1f
+    internal var shakeOffsetX: Float = 0f
+        private set
+    internal var shakeOffsetY: Float = 0f
+        private set
 
     private val scratchColor = Color()
     private val scratchColor2 = Color()
@@ -73,38 +77,14 @@ class SnakeBoardRenderer(
         worldH: Float = 960f,
         snakeStyle: SnakeStyle = SnakeStyle.CLASSIC,
         foodStyle: FoodStyle = FoodStyle.APPLE,
-    ): Pair<Float, Float> {
-        val clampedDt = dt.coerceIn(0f, 0.05f)
-        elapsedTime += clampedDt
-
-        ingestEvents(events, layout, reducedMotion)
-
-        val effectDt: Float
-        if (hitStopTimer > 0f && !reducedMotion) {
-            hitStopTimer = (hitStopTimer - clampedDt).coerceAtLeast(0f)
-            effectDt = clampedDt * 0.15f
-        } else {
-            hitStopTimer = 0f
-            effectDt = clampedDt
+    ) {
+        if (sim.phase != GamePhase.PAUSED && events.isNotEmpty()) {
+            ingestEvents(events, layout, reducedMotion)
         }
+        advanceFrameEffects(dt, sim.phase, reducedMotion)
 
-        if (!reducedMotion) {
-            bonusSpinAngle += effectDt * 3.8f
-            if (bonusSpinAngle > TWO_PI) bonusSpinAngle -= TWO_PI
-        } else {
-            bonusSpinAngle = 0f
-        }
-        impactFlashAlpha = (impactFlashAlpha - clampedDt * 2.4f).coerceAtLeast(0f)
-        if (eatRippleProgress >= 0f) {
-            eatRippleProgress += effectDt * 2.6f
-            if (eatRippleProgress > 1.3f) eatRippleProgress = -1f
-        }
-
-        stepEffects(effectDt)
-
-        val shakeOffset = stepShake(clampedDt, reducedMotion)
-        val ox = layout.originX + shakeOffset.first
-        val oy = layout.originY + shakeOffset.second
+        val ox = layout.originX + shakeOffsetX
+        val oy = layout.originY + shakeOffsetY
 
         val useCyberBackdrop = (snakeStyle == SnakeStyle.CYBER || foodStyle == FoodStyle.PLASMA)
         val bgTex = if (useCyberBackdrop) sprites?.bgArena else null
@@ -205,15 +185,67 @@ class SnakeBoardRenderer(
 
         // Restore GL_BLEND for downstream ShapeRenderer callers (e.g., D-Pad overlay & UI).
         enableAlphaBlend()
-
-        return shakeOffset
     }
+
+    internal fun advanceFrameEffects(dt: Float, phase: GamePhase, reducedMotion: Boolean) {
+        if (phase == GamePhase.PAUSED) {
+            shakeOffsetX = 0f
+            shakeOffsetY = 0f
+            return
+        }
+        val clampedDt = dt.coerceIn(0f, 0.05f)
+        elapsedTime += clampedDt
+
+        val effectDt: Float
+        if (hitStopTimer > 0f && !reducedMotion) {
+            hitStopTimer = (hitStopTimer - clampedDt).coerceAtLeast(0f)
+            effectDt = clampedDt * 0.15f
+        } else {
+            hitStopTimer = 0f
+            effectDt = clampedDt
+        }
+
+        if (!reducedMotion) {
+            bonusSpinAngle += effectDt * 3.8f
+            if (bonusSpinAngle > TWO_PI) bonusSpinAngle -= TWO_PI
+        } else {
+            bonusSpinAngle = 0f
+        }
+        impactFlashAlpha = (impactFlashAlpha - clampedDt * 2.4f).coerceAtLeast(0f)
+        if (eatRippleProgress >= 0f) {
+            eatRippleProgress += effectDt * 2.6f
+            if (eatRippleProgress > 1.3f) eatRippleProgress = -1f
+        }
+
+        stepEffects(effectDt)
+        stepShake(clampedDt, reducedMotion)
+    }
+
+    internal fun ingestEventsForTesting(
+        events: List<SimEvent>,
+        layout: BoardLayout,
+        reducedMotion: Boolean,
+    ) {
+        ingestEvents(events, layout, reducedMotion)
+    }
+
+    internal fun elapsedTimeForTest(): Float = elapsedTime
+    internal fun bonusSpinAngleForTest(): Float = bonusSpinAngle
+    internal fun traumaForTest(): Float = trauma
+    internal fun hitStopTimerForTest(): Float = hitStopTimer
+    internal fun impactFlashAlphaForTest(): Float = impactFlashAlpha
+    internal fun eatRippleProgressForTest(): Float = eatRippleProgress
+    internal fun activeParticleCountForTest(): Int = particles.count { it.active }
+    internal fun activeShockwaveCountForTest(): Int = shockwaves.count { it.active }
+    internal fun activeFloatingTextCountForTest(): Int = floatingTexts.count { it.active }
 
     fun resetEffects() {
         trauma = 0f
         hitStopTimer = 0f
         impactFlashAlpha = 0f
         eatRippleProgress = -1f
+        shakeOffsetX = 0f
+        shakeOffsetY = 0f
         for (s in shockwaves) s.active = false
         for (p in particles) p.active = false
         for (t in floatingTexts) t.active = false
@@ -1309,14 +1341,17 @@ class SnakeBoardRenderer(
         trauma = (trauma + amount).coerceIn(0f, 1f)
     }
 
-    private fun stepShake(dt: Float, reducedMotion: Boolean): Pair<Float, Float> {
+    private fun stepShake(dt: Float, reducedMotion: Boolean) {
         if (reducedMotion || trauma <= 0f) {
             trauma = 0f
-            return 0f to 0f
+            shakeOffsetX = 0f
+            shakeOffsetY = 0f
+            return
         }
         trauma = (trauma - 2.6f * dt).coerceAtLeast(0f)
         val mag = trauma * trauma * MAX_SHAKE_OFFSET
-        return ((Random.nextFloat() * 2f - 1f) * mag) to ((Random.nextFloat() * 2f - 1f) * mag)
+        shakeOffsetX = (Random.nextFloat() * 2f - 1f) * mag
+        shakeOffsetY = (Random.nextFloat() * 2f - 1f) * mag
     }
 
     private fun enableAlphaBlend() {

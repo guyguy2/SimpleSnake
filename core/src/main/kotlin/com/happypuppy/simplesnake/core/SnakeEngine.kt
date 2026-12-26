@@ -208,7 +208,7 @@ class SnakeEngine(
             bonusFood = null
             pendingEvents.add(SimEvent.BonusExpired(active.position))
         } else {
-            bonusFood = active.copy(remainingSec = nextRemaining)
+            active.remainingSec = nextRemaining
         }
     }
 

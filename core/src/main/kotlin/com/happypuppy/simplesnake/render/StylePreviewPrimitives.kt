@@ -39,7 +39,9 @@ object StylePreviewPrimitives {
     private val EYE_PUPIL = Color.valueOf("0F172A")
 
     private val ORB_CORAL = Color.valueOf("FB7185")
+    private val ORB_CORAL_AURA = Color(ORB_CORAL.r, ORB_CORAL.g, ORB_CORAL.b, 0.35f)
     private val ORB_CORE = Color.valueOf("FFF1F2")
+    private val EYE_SIGNS = intArrayOf(-1, 1)
 
     fun drawClassicApple(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float) {
         val r = size * 0.28f
@@ -178,7 +180,7 @@ object StylePreviewPrimitives {
         val pupilR = (eyeR * 0.54f).coerceAtLeast(1.1f)
         val pupilFwd = eyeR * 0.25f
 
-        for (sign in intArrayOf(-1, 1)) {
+        for (sign in EYE_SIGNS) {
             val ex = cx + fx * eyeFwd + px * eyeSide * sign
             val ey = cy + fy * eyeFwd + py * eyeSide * sign
             shapes.color = Color.WHITE
@@ -218,7 +220,7 @@ object StylePreviewPrimitives {
         val eyeSize = (size * 0.15f).coerceAtLeast(2.5f)
         val pupilSize = (eyeSize * 0.55f).coerceAtLeast(1.5f)
 
-        for (sign in intArrayOf(-1, 1)) {
+        for (sign in EYE_SIGNS) {
             val ex = cx + fx * eyeFwd + px * eyeSide * sign
             val ey = cy + fy * eyeFwd + py * eyeSide * sign
             shapes.color = Color.WHITE
@@ -335,7 +337,7 @@ object StylePreviewPrimitives {
             FoodStyle.GEM -> drawFacetedGem(shapes, cx, cy, size)
             FoodStyle.ORB -> {
                 val r = size * 0.34f
-                shapes.color = Color(ORB_CORAL.r, ORB_CORAL.g, ORB_CORAL.b, 0.35f)
+                shapes.color = ORB_CORAL_AURA
                 shapes.circle(cx, cy, r * 1.38f, 16)
                 shapes.color = ORB_CORAL
                 shapes.circle(cx, cy, r, 16)
